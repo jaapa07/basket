@@ -4,7 +4,7 @@ Jogo de basquete em pixel art com mundo aberto: ande pela Vila Aro, faça amigos
 
 A praça tem um relógio parado às 16h59 há dez anos, um minuto antes da hora de jogar. Faça amigos, vença as turmas e traga de volta as peças do relógio.
 
-Depois vem a Liga: vinte times, você começa em último e sobe até o 1º lugar com os amigos que fizer. O ônibus do Juca leva a cinco cidades, cada uma com quadra e física próprias. Há copa, Rei da Quadra, concurso de enterradas, missões e temporadas sem fim.
+Depois vem a Liga: duzentos times, você começa em 200º e sobe até o 1º lugar com os amigos que fizer. O ônibus do Juca leva a nove cidades, cada uma com quadra e física próprias. Há copa, Rei da Quadra, concurso de enterradas, missões e temporadas sem fim.
 
 A segunda parte da história passa por todas as cidades: são oito arcos e mais de noventa etapas, atrás dos cartões-postais da camisa 17. O roteiro está em `js/roteiro.js`, em texto simples, e `node tests/roteiro.js` confere as falas e estima a duração.
 
@@ -39,7 +39,8 @@ Depois abra `http://localhost:8000`.
 - `js/moves.js` e `js/rig.js`: todos os movimentos e o corpo dos personagens, pintado pixel a pixel.
 - `js/court.js` e `js/world.js`: desenho da quadra e da vila.
 - `js/data.js`: personagens, turmas, golpes, itens e falas.
-- `js/towns.js` e `js/liga.js`: as cinco cidades, os vinte times, o ranking e os eventos.
+- `js/towns.js` e `js/liga.js`: as cidades, os times com história, o ranking e os eventos.
+- `js/cidades.js` e `js/circuito.js`: quatro cidades a mais e os outros 172 times da Liga.
 - `js/roteiro.js` e `js/saga.js`: o texto e o motor da segunda parte da história.
 - `js/evol.js`: nível, treino e habilidades dos amigos e do personagem principal.
 - `js/extra.js`: Jogo do dia, conquistas e bolas.

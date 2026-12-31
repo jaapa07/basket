@@ -23,7 +23,7 @@ const Rig = (() => {
       px[i] = (A << 24 | clamp(b, 0, 255) << 16 | clamp(g, 0, 255) << 8 | clamp(r, 0, 255)) >>> 0; } H2[k] = { ...h, px }; }
     H2.box = q; H2.pic = k => { const h = H2[k], c = Art.cv(h.w, h.h), g = c.getContext('2d'), I2 = g.createImageData(h.w, h.h); new Uint32Array(I2.data.buffer).set(h.px); g.putImageData(I2, 0, 0); return c; };
   }
-  const headPic = (id, k) => heads[id] && heads[id].pic ? [heads[id].pic(k), heads[id].box[k], heads[id].u] : null;
+  const headPic = (id, k) => { if (!heads[id] && api.maker) api.maker(id); return pic0(id, k); }, pic0 = (id, k) => heads[id] && heads[id].pic ? [heads[id].pic(k), heads[id].box[k], heads[id].u] : null;
   // ---------- painting ----------
   function grow(ax, ay, bx, by) { if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by; }
   // Union of tapered capsules with one outline around it. seg: [ax, ay, ra, bx, by, rb, tones, hem tones, where the hem starts]
@@ -63,7 +63,7 @@ const Rig = (() => {
   // ---------- looks (clothes) ----------
   // top: tank | tee | long | coat | dress; bottom: shorts | pants | skirt
   function look(o) {
-    const h = heads[o.id], z = { id: o.id, top: 'tee', c1: '#ffffff', c2: '#c9d6e6', bottom: 'shorts', b1: '#2a3a6a', b2: '#1a2448', sock: '#ffffff', s1: '#f4f4f4', s2: '#e2453c', num: null, band: null, sleeve: null, tall: 1, wide: 1, ...o }; z.tall = z.tall || 1; z.wide = z.wide || 1;
+    if (!heads[o.id] && api.maker) api.maker(o.id); const h = heads[o.id], z = { id: o.id, top: 'tee', c1: '#ffffff', c2: '#c9d6e6', bottom: 'shorts', b1: '#2a3a6a', b2: '#1a2448', sock: '#ffffff', s1: '#f4f4f4', s2: '#e2453c', num: null, band: null, sleeve: null, tall: 1, wide: 1, ...o }; z.tall = z.tall || 1; z.wide = z.wide || 1;
     const T = {}; for (const k of ['c1', 'c2', 'b1', 'b2', 'sock', 's1', 's2']) T[k] = tone(z[k]); T.skin = tone(z.skin || h.skin); T.band = z.band && tone(z.band); T.sleeve = z.sleeve && tone(z.sleeve); T.numc = tone(z.numc || z.c2); z.T = T; z.u = h.u; z.key = JSON.stringify(o); return z;
   }
   const norm = v => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -141,5 +141,5 @@ const Rig = (() => {
     c = { c: q, ox: x0 - CX, oy: y0 - CY, u: L.u }; if (cache.size > 900) cache.delete(cache.keys().next().value); cache.set(k, c); return c;
   }
   const drawFrame = (g, f, x, y, H1) => { const k = H1 / 100 / f.u; g.drawImage(f.c, x + f.ox * k, y + f.oy * k, f.c.width * k, f.c.height * k); };
-  return { init, variant, headPic, look, draw, at, frame, drawFrame, get cacheSize() { return cache.size; } };
+  const api = { init, variant, headPic, look, draw, at, frame, drawFrame, maker: null, get cacheSize() { return cache.size; } }; return api;
 })();
