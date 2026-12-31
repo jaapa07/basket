@@ -12,10 +12,15 @@ const Moves = (() => {
   const bounce = p => { const q = ((p % 1) + 1) % 1; return 1 - Math.abs(q * 2 - 1) ** 1.7; };                  // 0 in the hand, 1 on the floor
 
   // ----- legs shared by almost everything -----
+  // A planted foot goes back exactly as much as the body goes ahead: match.js moves the phase by distance / stride(). reach in units, duty = share of the turn with the foot down
+  const reach = (q, ms) => lerp(10, 21, q) * (1 - .36 * Math.min(1, Math.abs(ms || 0))), duty = q => lerp(.6, .4, q), stride = (sp, ms) => { const q = clamp(sp, .07, 1.4) / 1.4; return 2 * reach(q, ms) * .019 / duty(q); };
+  function tilt(P, a) { // weight: leans into the first step and into the turn, sits back to brake
+    const f = clamp(a.ax || 0, -1.2, 1.2), r = clamp(a.ay || 0, -1.2, 1.2); P.lf += f > 0 ? f * .26 : f * .36; P.ls += r * .3; if (f < -.25) { const b = -f - .25; P.hip[2] -= 5.5 * b; P.fr[0] += 8 * b; P.fl[0] += 8 * b; } else P.hip[2] -= 2 * Math.max(f, Math.abs(r));
+  }
   function legs(P, a, crouch = 0, wide = 0) {
     const v = a.sp || 0; if (v < .07) { P.fr = [1.5, 6 + wide, 0, 0]; P.fl = [-1.5, -6 - wide, 0, 0]; P.hip = [0, 0, 31 - crouch + S((a.tm || 0) * 2.7) * .55]; return; }
-    const q = clamp(v, 0, 1.4) / 1.4, A = lerp(6, 19, q), L = lerp(3, 13, q), mf = a.mf ?? 1, ms = a.ms || 0;
-    const one = (p, side) => { p = ((p % 1) + 1) % 1; let d, u = 0, pi = 0; if (p < .5) { const k = p / .5; d = lerp(A, -A, k); if (k > .72) { pi = -(k - .72) * 2.6; u = (k - .72) * 5; } else if (k < .2) pi = (.2 - k) * 1.8; } else { const k = (p - .5) / .5; d = lerp(-A, A, smooth(k)); u = S(PI * k) * L * (k < .5 ? 1.25 : 1); pi = lerp(-.95, .35, k); } return [d * mf, side * (6 + wide) + d * ms * .8, u, pi * Math.abs(mf) * (mf < 0 ? -.4 : 1)]; };
+    const q = clamp(v, 0, 1.4) / 1.4, mf = a.mf ?? 1, ms = a.ms || 0, A = reach(q, ms), L = lerp(3, 14, q) * (1 - .5 * Math.abs(ms)), st = duty(q);
+    const one = (p, side) => { p = ((p % 1) + 1) % 1; let d, u = 0, pi = 0; if (p < st) { const k = p / st; d = lerp(A, -A, k); if (k > .72) { pi = -(k - .72) * 2.6; u = (k - .72) * 5; } else if (k < .2) pi = (.2 - k) * 1.8; } else { const k = (p - st) / (1 - st); d = lerp(-A, A, smooth(k)); u = S(PI * k) * L * (k < .5 ? 1.25 : 1); pi = lerp(-.95, .35, k); } return [d * mf, side * (6 + wide) + d * ms, u, pi * Math.abs(mf) * (mf < 0 ? -.4 : 1)]; };
     P.fr = one(a.ph, 1); P.fl = one(a.ph + .5, -1); P.hip = [0, 0, 31 - crouch - q * 2.4 + Math.abs(S(a.ph * TAU + .5)) * lerp(.8, 3, q)]; P.lf = (.04 + .3 * q * q) * mf; P.ls = .12 * q * ms; P.tw = C(a.ph * TAU) * .22 * q * mf;
   }
   const swing = (P, a) => { const q = clamp(a.sp || 0, 0, 1.4) / 1.4, w = C(a.ph * TAU), u = lerp(21, 36, q), r = lerp(5, 15, q); if ((a.sp || 0) < .07) { const b = S((a.tm || 0) * 2.7) * .5; P.hr = [2, 12, 21 + b]; P.hl = [2, -12, 21 + b]; return; } P.hr = [-w * r + 3 * q, 12.5, u + Math.max(0, -w) * 7 * q]; P.hl = [w * r + 3 * q, -12.5, u + Math.max(0, w) * 7 * q]; };
@@ -88,6 +93,36 @@ const Moves = (() => {
   M.semolhar = (P, a) => { M.passe(P, a); P.hy = (a.h || 1) * 1.35; const k = smooth(clamp(a.k / .4, 0, 1)); hand(P, a.h || 1, [lerp(8, 26, k), lerp(8, 10, k), 40]); hand(P, -(a.h || 1), [8, 13, 34]); };
   M.pega = (P, a) => { legs(P, a, 4, 2); const k = smooth(clamp(a.k * 2, 0, 1)), f = lerp(19, 12, k); P.hr = [f, 6.5, 44]; P.hl = [f, -6.5, 44]; if (a.has) P.ball = [f + 2, 0, 44]; };
   M.pede = (P, a) => { legs(P, a, 2, 1); swing(P, a); const h = a.h || 1; hand(P, h, [8 + S(a.tm * 12) * 3, 9, 106 + S(a.tm * 12) * 4]); lift(P, h, 7); };
+  // ----- moves of the new cities -----
+  M.deslize = (P, a) => { // slide: a long low side step, the ball sweeps across the floor
+    const k = a.k, h = a.h || 1, q = key(k, [0, 0], [.45, 1], [1, .25]), b = smooth(k); P.hip = [2, -h * 9 * q, key(k, [0, 26], [.4, 17], [1, 25])]; P.lf = .42; P.ls = h * .34 * q; foot(P, -h, [5, lerp(8, 25, q), k < .3 ? S(k / .3 * PI) * 5 : 0, 0]); foot(P, h, [-6, lerp(8, 17, q), 0, -.5 * q]);
+    const s = lerp(17, -22, b) * h, u = 26 - S(clamp(k * 1.15, 0, 1) * PI) * 22; P.ball = [13, s, u]; hand(P, h, k < .4 ? [13, 15 * (1 - k), u + 6] : [8, 20, 32]); hand(P, -h, k > .4 ? [13, Math.max(8, -s * h), u + 6] : [11, 17, 27]); P.tw = -h * .3 * q; P.ht = h * .12 * q;
+  };
+  M.trovao = (P, a) => { // thunder: ball from the knees to behind the head, then everything comes down
+    const h = a.h || 1, k = a.k, o = fly(P, k, h), f = key(k, [0, 1], [.2, 1], [.42, 0]); P.hip = [0, 0, 32 - 6 * f]; P.lf = key(k, [0, .62], [.2, .5], [.48, -.42], [.72, .62], [1, .3]); if (k > .3) { P.fr = [lerp(-9, 13, clamp((k - .55) / .15, 0, 1)), 11, 17 * o, -.8]; P.fl = [lerp(-13, 11, clamp((k - .55) / .15, 0, 1)), -11, 15 * o, -.8]; }
+    const b = key(k, [0, [13, 0, 22]], [.18, [12, 0, 20]], [.36, [10, 0, 98]], [.52, [-17, 0, 106]], [.7, [25, 0, 101]]); if (!a.rel) P.ball = b; const v = a.rel ? [20, 0, key(k, [.7, 90], [.82, 58], [1, 50])] : b; P.hr = [v[0] - 2, 7, v[2] - 3]; P.hl = [v[0] - 2, -7, v[2] - 3]; lift(P, 1, 9 * o); lift(P, -1, 9 * o); P.ht = key(k, [0, .1], [.5, -.24], [.75, .2]);
+  };
+  M.corpo = (P, a) => { // with the ball: back to the marker, pushing. Without it: arms open, keeps the place
+    const h = a.h || 1, w = S(a.tm * 9); legs(P, { ...a, sp: Math.min(a.sp || 0, .5), mf: a.has ? -(a.mf ?? 1) : a.mf, ms: a.has ? -(a.ms || 0) : a.ms }, 9, 9);
+    if (a.has) { const b = bounce(a.bp || 0), u = lerp(27, 5, b); P.yaw = PI; P.lf = .3 - .06 * w; P.ball = [13, 15 * h, u]; hand(P, h, [12, 14, Math.max(u + 6, lerp(31, 24, b))]); hand(P, -h, [-3, 23, 40 + w * 2]); P.hy = -h * .7; }
+    else { P.lf = -.12; P.hr = [-3, 26, 41 + w * 2]; P.hl = [-3, -26, 41 - w * 2]; P.ht = -.16; }
+  };
+  M.tabela = (P, a) => { push(P, a, [11, 0, 42], [27, 0, 43], 6); if (a.rel) { const h = a.h || 1, q = smooth(clamp((a.k - .4) / .35, 0, 1)); P.lf = .42; hand(P, h, [lerp(24, 20, q), lerp(7, 9, q), lerp(43, 98, q)]); lift(P, h, 6 * q); hand(P, -h, [lerp(24, -6, q), 12, lerp(43, 32, q)]); } }; // gives and asks for it back up high
+  M.flutua = (P, a) => { // floater: jumps off one foot and pushes the ball up with an open hand
+    const h = a.h || 1, up = clamp((a.air || 0) * 6, 0, 1), k = a.k; P.hip = [0, 0, lerp(26, 33, up)]; P.lf = lerp(.24, -.1, up); foot(P, h, [lerp(3, 11, up), 6, 20 * up, -.35 * up]); foot(P, -h, [lerp(-5, -4, up), 5, 0, -.95 * up]); const b = key(k, [0, [12, 7 * h, 42]], [.2, [10, 9 * h, 88]], [.34, [12, 7 * h, 121]]);
+    if (!a.rel) { P.ball = b; hand(P, h, [b[0] - 1, b[1] * h, b[2] - 8]); hand(P, -h, [11, 11, lerp(40, 60, up)]); } else { const d = clamp((a.rt - .22) / .2, 0, 1); hand(P, h, [lerp(14, 11, d), 6, lerp(114, 58, d)]); hand(P, -h, [8, 15, lerp(56, 38, d)]); lift(P, h, 8 * (1 - d)); } if (!a.rel) lift(P, h, 8 * up); P.ht = -.12 * up;
+  };
+  M.eurostep = (P, a) => { // one wide step to a side, one to the other, and up
+    const k = a.k, h = a.h || 1, d = (a.sd || 1); if (k >= .52) { M.bandeja(P, { ...a, k: (k - .52) / .48 }); return; } const one = k < .26, q = one ? k / .26 : (k - .26) / .26, e = S(q * PI), w = one ? d : -d; P.hip = [2, w * 6 * e, 26 - 3 * e]; P.lf = .3; P.ls = w * .42 * smooth(q * 1.6); foot(P, w, [lerp(-6, 13, smooth(q)), 6 + 13 * e, 7 * e, .2]); foot(P, -w, [lerp(12, -14, q), 7, 0, -.7 * q]);
+    const s = one ? lerp(6 * h, 15 * d, smooth(q)) : lerp(15 * d, -15 * d, smooth(q)), u = 44 + e * 16; P.ball = [13, s, u]; P.hr = [12, s + 6, u - 1]; P.hl = [12, s - 6, u - 1]; P.tw = w * .3 * e; P.ht = -w * .15;
+  };
+  M.suspenso = (P, a) => { // double clutch: shows the ball, hides it at the waist and finishes with the other hand. a.c: progress of the change
+    const h = a.h || 1, c = clamp(a.c || 0, 0, 1); P.hip = [0, 0, 32]; P.lf = key(c, [0, -.04], [.45, .34], [1, -.1]); P.ls = -h * .22 * S(c * PI); P.fr = [lerp(9, 2, c), 7, 15 + 8 * S(c * PI), -.9]; P.fl = [lerp(2, 9, c), -7, 15 + 8 * S(c * PI), -.9]; const b = key(c, [0, [20, 8 * h, 108]], [.45, [14, 0, 50]], [1, [20, -10 * h, 114]]);
+    if (!a.rel) { P.ball = b; if (c < .5) { hand(P, h, [b[0] - 2, b[1] * h + 2, b[2] - 6]); hand(P, -h, [b[0], 6, Math.min(b[2], 60)]); } else { hand(P, -h, [b[0] - 2, -b[1] * h + 1, b[2] - 8]); hand(P, h, [10, 15, 50]); } } else { hand(P, -h, [23, 8, 109]); hand(P, h, [8, 16, 46]); } lift(P, c < .5 ? h : -h, 7); P.yaw = -h * .5 * smooth(c); P.ht = -.12;
+  };
+  M.fadeaway3 = (P, a) => { // hops back with the ball coming to the chest
+    const k = a.k, h = a.h || 1, q = S(clamp(k, 0, 1) * PI); P.hip = [-3 * q, 0, key(k, [0, 23], [.4, 33], [1, 25])]; P.lf = key(k, [0, .42], [.35, -.3], [1, .12]); foot(P, h, [lerp(12, 3, k) + 7 * q, 7, 15 * q, .5 * q]); foot(P, -h, [lerp(-9, -3, k) - 2 * q, 7, 6 * q, -.8 * q]); const b = key(k, [0, [15, 14 * h, 14]], [.4, [14, 6 * h, 40]], [1, [13, 4 * h, 46]]); P.ball = b; hand(P, h, [b[0] - 1, b[1] * h + 4, b[2]]); hand(P, -h, k > .35 ? [b[0], -b[1] * h + 7, b[2] - 1] : [12, 17, 44]); P.ht = -.08 * q;
+  };
   // ----- defence -----
   M.defesa = (P, a) => { legs(P, { ...a, sp: Math.min(a.sp || 0, .95) }, 9, 8); P.lf = .34; P.hr = [11, 23, 40 + S(a.tm * 7) * 2]; P.hl = [11, -23, 40 - S(a.tm * 7) * 2]; P.er = [-.3, .6, -1]; P.el = [-.3, .6, -1]; };
   M.contesta = (P, a) => { legs(P, a, 1, 4); P.lf = .04; P.hr = [12, 9, 110]; P.hl = [10, -11, 105 + S(a.tm * 14) * 2]; lift(P, 1, 6); lift(P, -1, 6); };
@@ -130,8 +165,8 @@ const Moves = (() => {
   M.aponta = (P, a) => { legs(P, a); const q = smooth(clamp((a.t ?? 1) * 5, 0, 1)); P.hr = [lerp(4, 31, q), 7, lerp(24, 50, q)]; P.hl = [2, -14, 27]; P.lf = .08 * q; };
 
   const NUM = ['lf', 'ls', 'tw', 'yaw', 'hy', 'ht', 'rot', 'sx', 'sy', 'kn'], VEC = ['hip', 'hd', 'fr', 'fl', 'hr', 'hl', 'shr', 'shl'];
-  function make(name, a) { const P = fresh(); (M[name] || M.livre)(P, a); return P; }
+  function make(name, a) { const P = fresh(); (M[name] || M.livre)(P, a); if (a.ax || a.ay) tilt(P, a); return P; }
   // Between two poses; turns made by a move (yaw, rot) are not mixed.
   function blend(A, B, k) { if (!A || k >= 1) return B; for (const n of NUM) if (n !== 'yaw' && n !== 'rot') B[n] = lerp(A[n], B[n], k); for (const n of VEC) { const p = A[n], q = B[n]; for (let i = 0; i < q.length; i++) q[i] = lerp(p[i], q[i], k); } if (A.ball && B.ball) for (let i = 0; i < 3; i++) B.ball[i] = lerp(A.ball[i], B.ball[i], k); return B; }
-  return { make, blend, list: M, bounce };
+  return { make, blend, list: M, bounce, stride };
 })();
