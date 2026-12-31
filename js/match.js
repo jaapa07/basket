@@ -204,7 +204,8 @@ const Match = (() => {
       if (up) p.held = false;
     }
     function moveFor(p, x, y) { // which dribble a direction asks for
-      const L = p.moves || learned, l = hyp(x, y); if (l < .3) return L.pernas && p.sp < .3 && Math.random() < .5 ? 'pernas' : 'cruza'; const d = dHoop(p) || 1, f = (x * (hoopX(p.team) - p.x) - y * p.y) / (l * d); if (f < -.45) return L.recuo ? 'recuo' : L.pernas ? 'pernas' : 'cruza'; if (f > .55) return L.giro ? 'giro' : L.hesita ? 'hesita' : 'cruza'; const sd = (hoopX(p.team) - p.x) * y + p.y * x > 0 ? 1 : -1; p.hand = -sd; return L.costas ? 'costas' : 'cruza';
+      const L = p.moves || learned, l = hyp(x, y), run = p.tb || p.sp > 1.05; if (l < .3) return L.pernas ? 'pernas' : 'cruza'; const d = dHoop(p) || 1, f = (x * (hoopX(p.team) - p.x) - y * p.y) / (l * d); if (f < -.45) return L.recuo ? 'recuo' : L.pernas ? 'pernas' : 'cruza';
+      if (f > .6) { const k = run ? [L.giro && 'giro', L.hesita && 'hesita'] : [L.hesita && 'hesita', L.giro && 'giro']; return k.find(Boolean) || 'cruza'; } p.hand = (hoopX(p.team) - p.x) * y + p.y * x > 0 ? -1 : 1; return run && L.costas ? 'costas' : 'cruza';
     }
     function assist(p) { defend(p, true); }
 
@@ -346,6 +347,7 @@ const Match = (() => {
         p.blk = true; if (m.fire[sh.team] > 0 && Math.random() < .4) continue; p.hit = true; p.rt = 0; p.s.blk++; sync(p.team, 15, p); if (!B.shot) sh.s.a++; const s = m.dir[sh.team], catchIt = Math.random() < .2 + .02 * p.st.def; m.stop = .09; m.shake = .45; if (h) h.rel = true; ev('block', { p, q: sh }); if (catchIt) { p.act = 'reb'; p.rt = 0; own(p, 'blk'); } else { loose(-s * rnd(2.5, 5), rnd(-2.6, 2.6), rnd(.6, 2.4)); B.last = p; } return; } }
     }
     function take() { // somebody reaches the free ball
+      if (cfg.noTake) return;
       let best = null, bd = 9; for (const p of P) { if (DOWN.has(p.act) || ['shot', 'dunk', 'hang', 'lay', 'pass', 'hook'].includes(p.act)) continue; if (B.last === p && B.age < .22) continue; const d = dist(p, B), top = p.z + (p.act === 'reb' || p.act === 'block' ? 2.5 : 1.75), low = p.act === 'reb' ? .9 : 0; if (d < (p.act === 'reb' ? .66 : p.dive > 0 ? .85 : .56) && B.z < top && B.z > p.z + low - .2) { const v = d - (p.act === 'reb' ? .25 : 0) - .015 * p.st.def; if (v < bd) { bd = v; best = p; } } }
       if (best) { const reb = B.wasShot || (B.shot && !B.shot.make); B.wasShot = null; best.rt = 0; own(best, reb ? 'reb' : 'pick'); if (best.act === 'reb') { best.rel = false; best.hit = true; } if (reb) sync(best.team, 3, best); }
     }
@@ -400,7 +402,7 @@ const Match = (() => {
     // ---------- start ----------
     function place() { const n = P.length / 2; for (const p of P) { const s = m.dir[p.team], back = -s * (p.team === m.poss ? 2 + p.k * 1.6 : 0) + (p.team === m.poss ? 0 : -s * 4.6 - s * p.k * .8); p.x = back; p.y = n === 1 ? 0 : (p.k - (n - 1) / 2) * 3; p.th = s > 0 ? 0 : Math.PI; } }
     place(); if (m.mode === 'match') { const f = P.find(p => p.team === m.poss); m.poss = 1 - m.poss; own(f, 'start'); m.safe = 1; }
-    Object.assign(m, { step, poseOf, heldAt, own, loose, set, cele, shoot, release, pass, drib, steal, jump, dunk, layup, hype, contest, green, dHoop, is3, hoopX, bestMate, canOop, go, foes, mates, pickUser, finish, landing, defend, SHOT, addSync: sync });
+    Object.assign(m, { step, poseOf, heldAt, own, loose, set, cele, shoot, release, pass, drib, steal, jump, dunk, layup, hype, contest, green, dHoop, is3, hoopX, bestMate, canOop, go, foes, mates, pickUser, finish, landing, defend, SHOT, addSync: sync, fly(b, dt) { let s = 0; for (let n = Math.max(1, Math.round(dt / H)); n > 0; n--) { const v = fly(b, H, {}); if (v) s = v; if (b.z < C.BR) { b.z = C.BR; break; } } return s; } });
     return m;
   }
   return { create, C, DRIB, SHOT, angd };
