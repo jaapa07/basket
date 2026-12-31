@@ -15,7 +15,7 @@ const Match = (() => {
 
   function create(cfg) {
     const m = {
-      cfg, mode: cfg.mode || 'match', t: 0, clock: cfg.time ?? 120, to: cfg.to || 0, score: [0, 0], sync: [cfg.sync || 0, 0], fire: [0, 0], fireT: [0, 0], dir: [1, -1], poss: cfg.first ?? 0, shotClock: 14, phase: 'live', pt: 0,
+      cfg, mode: cfg.mode || 'match', t: 0, clock: cfg.time ?? 120, to: cfg.to || 0, score: [0, 0], sync: [cfg.sync || 0, 0], fire: [0, 0], fireT: [0, 0], dir: [1, -1], poss: cfg.first ?? 0, hunter: [null, null], cutter: [null, null], shotClock: 14, phase: 'live', pt: 0,
       players: [], ball: { x: 0, y: 0, z: 1, vx: 0, vy: 0, vz: 0, st: 'loose', own: null, last: null, a: 0, spin: 0, shot: null, pass: null, age: 0 }, user: null, target: null, gold: false, slow: 1, slowT: 0, stop: 0, shake: 0, safe: 0, over: false, winner: -1, net: [0, 0], netAt: [-9, -9], hist: [], assist: null, buzzer: false, inp: {}, prev: {}, log: [], locked: false, streak: [0, 0], touched: 0
     };
     const ct = m.court = { grip: 1, rest: .74, drain: 1, speed: 1, grav: 1, reach: 0, pads: null, ...(cfg.court || {}) }, ev = (k, d = {}) => { cfg.ev && cfg.ev(k, d, m); };
@@ -24,13 +24,13 @@ const Match = (() => {
     cfg.teams.forEach((T, team) => T.players.forEach((q, k) => {
       const p = {
         i: m.players.length, k, team, id: q.id, name: q.name, look: q.look, st: q.st, perk: q.perk || '', bond: q.bond || 0, num: q.num, user: false, moves: q.moves || null,
-        x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, th: 0, hand: 1, stam: 100, tired: 0, act: 'move', t: 0, T: 0, ph: k * .3, sp: 0, mf: 1, ms: 0, bp: 0, hold: 0, anim: null, at: 0, wx: 0, wy: 0, turbo: false, stance: false, hands: 0, cd: 0, dcd: 0, boost: 0, fadeT: 0, got: -9,
+        x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, th: 0, hand: 1, stam: 100, tired: 0, act: 'move', t: 0, T: 0, ph: k * .3, sp: 0, mf: 1, ms: 0, lx: 0, ly: 0, bp: 0, hold: 0, anim: null, at: 0, wx: 0, wy: 0, turbo: false, stance: false, hands: 0, cd: 0, dcd: 0, boost: 0, fadeT: 0, got: -9,
         ai: { next: rnd(.3), plan: null, spot: k, spotT: 0, react: 0, bite: 0, jit: rnd(TAU) }, man: null, s: { pts: 0, ast: 0, reb: 0, stl: 0, blk: 0, m: 0, a: 0, m3: 0, dnk: 0, ank: 0 }
       };
       p.run = (4.25 + .165 * p.st.spd) * ct.speed; p.handle = p.st.spd * .6 + p.st.sht * .4; m.players.push(p);
     }));
     const B = m.ball, P = m.players, mates = p => P.filter(q => q.team === p.team && q !== p), foes = p => P.filter(q => q.team !== p.team), hoopX = team => m.dir[team] * C.HX;
-    const skillOf = team => clamp((cfg.teams[team].skill ?? .5) + (team === (cfg.userTeam ?? 0) ? 0 : clamp((m.score[1 - team] - m.score[team]) * .012, -.1, .08)), 0, 1);
+    const lift = cfg.auto ? 0 : 1, skillOf = team => { const k = cfg.teams[team].skill ?? .5; return team === (cfg.userTeam ?? 0) ? clamp(k, 0, 1) : clamp(k + lift * .1 * Math.min(1, k * 1.6) + clamp((m.score[1 - team] - m.score[team]) * .012, -.1, .08), 0, 1.25); }; // rivals of a person play a bit above their number: people read the court better than the computer
     const easy = cfg.easy ?? 1;                                                        // size of the green window for the person playing
 
     // ---------- helpers ----------
@@ -55,7 +55,7 @@ const Match = (() => {
 
     // ---------- where the ball is while somebody holds it ----------
     function poseOf(p) {
-      const a = { tm: m.t + p.i * 1.7, t: p.t, T: p.T, k: p.T ? clamp(p.t / p.T, 0, 1) : 0, sp: p.sp, ph: p.ph, mf: p.mf, ms: p.ms, h: p.hand, bp: p.bp }, has = B.own === p;
+      const c0 = Math.cos(p.th), s0 = Math.sin(p.th), a = { ax: p.act === 'move' && p.z <= 0 ? p.lx * c0 + p.ly * s0 : 0, ay: p.act === 'move' && p.z <= 0 ? p.ly * c0 - p.lx * s0 : 0, tm: m.t + p.i * 1.7, t: p.t, T: p.T, k: p.T ? clamp(p.t / p.T, 0, 1) : 0, sp: p.sp, ph: p.ph, mf: p.mf, ms: p.ms, h: p.hand, bp: p.bp }, has = B.own === p;
       switch (p.act) {
         case 'shot': a.g = clamp(p.t / p.tg, 0, 1); a.air = Math.max(0, p.t - p.tg); a.rel = p.rel; a.rt = p.rt; a.fade = p.fade; return ['arremesso', a];
         case 'fake': return ['finta', a];
@@ -113,7 +113,8 @@ const Match = (() => {
       if (m.poss !== p.team || how === 'start') { m.poss = p.team; m.shotClock = 14; m.pland = null; match(); for (const q of P) { q.ai.plan = null; q.ai.next = m.t + rnd(.05, .3); q.anim = null; } if (how !== 'start') ev('turn', { p }); }
       else if (how === 'reb') m.shotClock = Math.max(m.shotClock, 9);
       if (how === 'reb' && shot !== undefined) { p.s.reb++; ev('reb', { p }); } if (how === 'pick' || how === 'pass') ev('catch', { p });
-      pickUser(); return before || from;
+      pickUser(); if (how === 'pass' && p.team !== uT && !cfg.auto && !cfg.solo && m.user && m.t - (m.swT || 0) > .6) { const u = m.user, c = mates(p)[0] && P.filter(q => q.team === uT && !DOWN.has(q.act)).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (c && c !== u && u.act === 'move' && dist(u, p) > 3.4 && dist(c, p) < dist(u, p) - 1.6) { u.user = false; m.user = c; c.user = true; m.swT = m.t; } } // the pass went away: the one marking the receiver
+      return before || from;
     }
     function loose(vx, vy, vz) { B.own = null; B.st = 'loose'; B.pass = null; B.shot = null; B.vx = vx; B.vy = vy; B.vz = vz; B.age = 0; m.pland = null; }
     function match() { // who marks whom: the pairing with the smallest total distance
@@ -134,7 +135,8 @@ const Match = (() => {
       const turbo = p.turbo && (p.stam > 8 || fire), reach = 2.05 + .19 * p.st.dnk + (fire ? 1 : 0) + clamp(vh - 4, 0, 2) * .22 + (p.moves && p.moves.voo ? .3 : 0) + ct.reach + (m.t - (p.pad ?? -9) < .55 ? 1.5 : 0);
       if (d < reach && d > .5 && p.st.dnk >= 3 && turbo && vh > 1.2 && s * p.x < C.HX + .1) return dunk(p, d);
       if (d < 1.35 && vh < 1.6 && L.gancho && contest(p) > .25) return hook(p);
-      if (d < 1.5 || (d < 3.1 && vh > 1.7)) return layup(p, d);
+      const wants = p.user && hyp(p.wx, p.wy) > .4 && (p.wx * (hx - p.x) - p.wy * p.y) / (d || 1) > .5; if (p.user && p.st.dnk >= 7 && d < reach * .7 && d > .5 && vh > 3.2 && s * p.x < C.HX + .1 && contest(p) < .3) return dunk(p, d); // nobody in the way: slams without asking for the sprint
+      if (d < 1.5 || (d < 3.1 && vh > 1.7) || (d < 2.4 && wants)) return layup(p, d);
       set(p, 'shot'); p.tg = .13; p.fade = 0; face(p, hx, 0, true); const back = (p.wx * (p.x - hx) + p.wy * p.y) / (d || 1); if ((back > .5 && hyp(p.wx, p.wy) > .4) || p.fadeT > 0) p.fade = 1; p.pd = d; p.pc = 0; p.held = true; ev('gather', { p });
     }
     function release(p) { // the ball leaves the hand in a jump shot
@@ -185,8 +187,9 @@ const Match = (() => {
 
     // ---------- the person playing ----------
     function control(p, I, prev, dt) {
-      const l = hyp(I.x || 0, I.y || 0), A = I.a && !prev.a, Bb = I.b && !prev.b, Cc = I.c && !prev.c, up = !I.a && prev.a; p.turbo = !!I.t; const off = m.poss === p.team;
+      let A = I.a && !prev.a, Bb = I.b && !prev.b, Cc = I.c && !prev.c; const l = hyp(I.x || 0, I.y || 0), up = !I.a && prev.a; p.turbo = !!I.t; p.stance = false; const off = m.poss === p.team, busy = !canAct(p) || (B.st === 'pass' && B.pass.to === p); if (busy) { if (A) p.buf = ['a', m.t]; if (Bb && (B.own === p || B.st === 'pass')) p.buf = ['b', m.t]; if (Cc && (B.own === p || B.st === 'pass')) p.buf = ['c', m.t]; }
       if (l > .18) { const k = clamp(l, .35, 1); p.wx = I.x / l * k; p.wy = I.y / l * k; p.idle = 0; } else { p.wx = p.wy = 0; p.idle = (p.idle || 0) + dt; }
+      if (p.buf && !busy) { const [k, t] = p.buf; p.buf = null; if (m.t - t < (B.own === p && p.got > t ? .7 : .3)) { if (k === 'b') Bb = true; else if (k === 'c') Cc = true; else if (I.a || (B.own === p && dHoop(p) < 2.9)) A = true; } } // pressed a little early: happens as soon as it can
       if (I.f && !prev.f) hype(p.team);
       if (B.own === p) {
         m.target = bestMate(p, p.wx, p.wy);
@@ -199,7 +202,7 @@ const Match = (() => {
         m.target = null;
         if (off && B.own) { if (Bb) { p.call = .8; const h = B.own; if (!h.user && h.act === 'move') { h.ai.plan = null; h.ai.askT = m.t + .15; h.ai.ask = p; } ev('call', { p }); } if (A && B.st === 'pass') p.quick = true; }
         else { if (A) jump(p); if (Bb) { if (B.st === 'loose' && B.z < 1.6) p.dive = .4; steal(p); } if (Cc && !cfg.solo) { const mine = mates(p).filter(q => !DOWN.has(q.act)).sort((a, b) => dist(a, B) - dist(b, B)); if (mine[0]) { p.user = false; m.user = mine[0]; mine[0].user = true; m.swT = m.t; ev('switch', { p: mine[0] }); } } }
-        if (!off && p.idle > .12 && p.act === 'move') assist(p, dt);
+        if (!off && p.idle > .12 && p.act === 'move') assist(p, dt); else if (!off && B.own && !p.turbo && p.act === 'move' && dist(p, B.own) < 3.2) { p.stance = true; face(p, B.own.x, B.own.y); } if (p.idle > .05 && B.st === 'pass' && B.pass.to === p && !B.pass.oop) meet(p);
       }
       if (up) p.held = false;
     }
@@ -210,23 +213,29 @@ const Match = (() => {
     function assist(p) { defend(p, true); }
 
     // ---------- the computer ----------
-    const SPOTS = { topo: [6.9, 0], alaE: [5.7, -3.9], alaD: [5.7, 3.9], cantoE: [1.1, -5.15], cantoD: [1.1, 5.15], poteE: [.75, -2.1], poteD: [.75, 2.1], cotE: [4, -2.1], cotD: [4, 2.1] };
+    const SPOTS = { topo: [6.9, 0], alaE: [5.7, -4.3], alaD: [5.7, 4.3], cantoE: [1.1, -5.15], cantoD: [1.1, 5.15], poteE: [.75, -2.1], poteD: [.75, 2.1], cotE: [4, -2.1], cotD: [4, 2.1] };
     const spotAt = (k, team) => { const s = m.dir[team]; return [s * (C.HX - SPOTS[k][0]), SPOTS[k][1]]; };
-    function go(p, x, y, k = 1, turbo = false, stop = .15) { const dx = x - p.x, dy = y - p.y, d = hyp(dx, dy); if (d < stop) { p.wx = p.wy = 0; p.turbo = false; return d; } const q = k * clamp(d / .7, .25, 1); p.wx = dx / d * q; p.wy = dy / d * q; p.turbo = turbo && p.stam > 12; return d; }
+    function go(p, x, y, k = 1, turbo = false, stop = .15) { const dx = x - p.x, dy = y - p.y, d = hyp(dx, dy); if (d < stop) { p.wx = p.wy = 0; p.turbo = false; if (stop < .5) apart(p); if (hyp(p.wx, p.wy) < .22) p.wx = p.wy = 0; return d; } const q = k * clamp(d / .7, .25, 1); p.wx = dx / d * q; p.wy = dy / d * q; p.turbo = turbo && p.stam > 12; apart(p); return d; }
+    function apart(p) { // team mates open space for each other, going around instead of bumping
+      if (B.own === p || p.solo) return; let x = p.wx, y = p.wy; for (const q of P) { if (q === p || q.team !== p.team || DOWN.has(q.act)) continue; const dx = p.x - q.x, dy = p.y - q.y, d = hyp(dx, dy) || .01, R = 2.3; if (d > R) continue; const f = (R - d) / R * .9, side = Math.sign(dx * p.wy - dy * p.wx) || (p.k > q.k ? 1 : -1); x += dx / d * f + dy / d * -side * f * .5; y += dy / d * f + dx / d * side * f * .5; } const l = hyp(x, y); if (l > 1) { x /= l; y /= l; } p.wx = x; p.wy = y;
+    }
     function think(p, dt) {
       const ai = p.ai, off = m.poss === p.team; if (p.act !== 'move') { if (p.act === 'shot' && !p.rel && p.t - p.tg >= SHOT.ideal + ai.err) release(p); return; }
       if (ai.jump && m.t > ai.jump) { ai.jump = 0; const h = B.own; if (m.poss !== p.team && ((h && dist(p, h) < 2.3) || (B.st === 'shot' && B.vz > 0) || ai.fooled)) { ai.fooled = false; jump(p); return; } ai.fooled = false; }
       if (m.phase !== 'live') { idle(p); return; }
       if (!B.own && B.st !== 'pass') { hunt(p); return; }
-      if (B.st === 'pass' && B.pass.to === p) { if (!B.pass.oop) { p.wx *= .5; p.wy *= .5; } return; }
-      if (off) { if (B.own === p) handler(p, dt); else offBall(p); } else defend(p);
+      if (B.st === 'pass' && B.pass.to === p) { if (!B.pass.oop) meet(p); return; }
+      p.solo = false; if (off) { if (B.own === p) handler(p, dt); else offBall(p); } else defend(p);
+    }
+    function meet(p) { // goes to the ball instead of waiting for it, unless already running to the rim
+      const hx = hoopX(p.team), dh = dHoop(p) || 1, in_ = (p.vx * (hx - p.x) - p.vy * p.y) / dh; if (in_ > 2.2) { p.wx = p.vx / p.run; p.wy = p.vy / p.run; const l = hyp(p.wx, p.wy); if (l > 1) { p.wx /= l; p.wy /= l; } return; } const dx = B.x - p.x, dy = B.y - p.y, d = hyp(dx, dy) || 1, th3 = is3(p.x, p.y, p.team) && !is3(p.x + dx / d * .7, p.y + dy / d * .7, p.team), k = th3 || dh < 2.5 ? 0 : d > 1.6 ? laneFree(B.pass.from, p) < 1.2 ? .6 : .25 : .1; /* a shooter keeps the feet behind the line */ p.wx = dx / d * k; p.wy = dy / d * k; p.turbo = false; p.back = true; face(p, B.x, B.y);
     }
     function idle(p) { const s = m.dir[p.team], back = m.next === p.team ? .2 : -.35; go(p, s * back * C.HL + (p.k - 1) * 1.2, (p.k - (P.length / 2 - 1) / 2) * 2.6, .55); p.stance = false; }
     function hunt(p) { // the ball is free: go for it, or get into position
-      const L = m.pland && m.t - m.plt < .12 ? m.pland : (m.plt = m.t, m.pland = B.st === 'shot' || B.z > 1.8 ? landing() : { x: B.x + B.vx * .25, y: B.y + B.vy * .25, t: 0 }), d = hyp(L.x - p.x, L.y - p.y), rank = P.filter(q => q.team === p.team && !DOWN.has(q.act) && hyp(L.x - q.x, L.y - q.y) < d - .01).length; p.stance = false; p.hands = 0;
+      const L = m.pland && m.t - m.plt < .12 ? m.pland : (m.plt = m.t, m.pland = B.st === 'shot' || B.z > 1.8 ? landing() : { x: B.x + B.vx * .25, y: B.y + B.vy * .25, t: 0 }), d = hyp(L.x - p.x, L.y - p.y), rank = P.filter(q => q !== p && q.team === p.team && !DOWN.has(q.act) && hyp(L.x - q.x, L.y - q.y) < d + (m.hunter[p.team] === q ? .7 : m.hunter[p.team] === p ? -.7 : -.01) && (!q.user || cfg.auto || hyp(L.x - q.x, L.y - q.y) < 1.1 || q.wx * (L.x - q.x) + q.wy * (L.y - q.y) > .2)).length; p.stance = false; p.hands = 0; p.solo = rank === 0; if (!rank) m.hunter[p.team] = p; /* one goes, the others take position */
       if (B.st === 'shot' && B.age < .3 && B.shot.team !== p.team) { p.wx *= .9; p.wy *= .9; return; }
-      if (rank === 0 || (rank === 1 && d < 4)) { const s = Math.sign(L.x) || 1, off = rank ? .8 : 0; go(p, L.x - s * off * .6, L.y + off * Math.sign(p.y - L.y || 1), 1, d > 1.6 || B.z < 1.6, .1); const hz = B.z - p.z; if (!p.user && p.z <= 0 && B.vz < 0 && hz > 2.3 && hz < 3.15 && hyp(B.x + B.vx * .2 - p.x, B.y + B.vy * .2 - p.y) < .95 && Math.random() < lerp(.05, .2, skillOf(p.team))) jump(p); }
-      else { const own = -m.dir[p.team]; go(p, own * 3.5 + (p.k - 1) * 1.3, (p.k - 1) * 2.4, .8); }
+      if (rank < 2 && (!rank || d < 5)) { if (!rank) go(p, L.x, L.y, 1, d > 1.6 || B.z < 1.6, .1); else { const s = Math.sign(L.x) || 1, y = Math.sign(p.y - L.y || 1), hot = B.z > 1.8 || B.st === 'shot'; go(p, hot ? clamp(L.x - s * .9, -C.HX, C.HX) : L.x - s * 1.7, L.y + y * (hot ? 1.5 : 1.3), .9, d > 3, .2); face(p, B.x, B.y); p.back = d < 3; } const hz = B.z - p.z; if (!p.user && p.z <= 0 && B.vz < 0 && hz > 2.3 && hz < 3.15 && hyp(B.x + B.vx * .2 - p.x, B.y + B.vy * .2 - p.y) < .95 && Math.random() < lerp(.05, .2, skillOf(p.team))) jump(p); }
+      else { const s = m.dir[p.team], ours = m.poss === p.team; if (ours && s * L.x > 2) { const g = spotAt(p.y > 0 ? 'alaD' : 'alaE', p.team); go(p, g[0], g[1], .8, false, .3); } else go(p, -s * 3.5 + (p.k - 1) * 1.3, (p.k - 1) * 2.4, .9, s * p.x > 2, .3); face(p, B.x, B.y); p.back = Math.abs(p.x - B.x) < 8; }
     }
     function handler(p, dt) {
       const ai = p.ai, s = m.dir[p.team], sk = skillOf(p.team), hx = hoopX(p.team), d = dHoop(p), T = P.filter(q => q.team === p.team); p.stance = false; let nd = null, n1 = 9; for (const q of foes(p)) { const e = dist(p, q); if (e < n1 && !DOWN.has(q.act)) { n1 = e; nd = q; } }
@@ -234,11 +243,12 @@ const Match = (() => {
       if (s * p.x < 1.2) { // bring the ball up the court
         const ahead = foes(p).filter(q => s * (q.x - p.x) > -.4 && Math.abs(q.y - p.y) < 3.2).length; let ty = clamp(p.y * .8 + Math.sin(ai.jit) * 1.6, -3.6, 3.6); if (nd && n1 < 2 && s * (nd.x - p.x) > 0) { ty = p.y + (p.y > nd.y ? 1.5 : -1.5); if (n1 < 1.35 && Math.random() < dt * 1.6 * (.4 + sk)) drib(p, Math.random() < .5 ? 'cruza' : 'costas'); } go(p, p.x + s * 3, clamp(ty, -C.HW + .4, C.HW - .4), 1, !ahead || n1 < 1.5); for (const q of mates(p)) if (s * q.x > 2 && s * q.x > s * p.x + 4 && laneFree(p, q) > 1.6 && Math.random() < dt * 1.4 * sk) { pass(p, q, { oop: canOop(p, q) }); return; } return;
       }
+      { const q = m.cutter[p.team]; if (q && q !== p && q.ai.cut > m.t && dHoop(q) < 4.2 && Math.random() < dt * 4 * sk && laneFree(p, q) > 1.15 && contest(q) < .25) { pass(p, q, { oop: canOop(p, q) && sk > .3 }); return; } } // sees who is cutting
       if (m.t < ai.next && ai.plan) return follow(p, ai.plan, nd, n1, dt); ai.next = m.t + rnd(lerp(.5, .26, sk), lerp(.8, .45, sk));
       const c = contest(p), three = is3(p.x, p.y, p.team), left = m.shotClock, last = m.clock < 4 && m.clock > 0, V = []; const q0 = odds(p, d, c) * (three ? 3 : 2) * (d > 8 ? .7 : 1), lane = laneFree(p, { x: hx, y: 0, team: p.team });
       const bar = lerp(.1, 1.02, clamp((left - 1) / 9, 0, 1)); V.push(['shoot', q0 - bar + (last ? 2 : 0) + (d < 2.4 && c < .5 ? .7 : 0)]);
       V.push(['drive', (lane > 1.15 ? .5 : lane > .7 ? .16 : -.08) + (p.st.spd + p.st.dnk - 10) * .025 + (p.stam > 40 ? .05 : -.25) - (d < 2 ? .4 : 0)]);
-      for (const q of mates(p)) { if (DOWN.has(q.act)) continue; const w = laneFree(p, q), dq = dHoop(q), oop = canOop(p, q) && sk > .3, v = oop ? 1.75 : odds(q, dq, contest(q)) * (is3(q.x, q.y, q.team) ? 3 : 2); if (dist(p, q) > 12) continue; V.push([oop ? 'oop' : 'pass', (v - bar * .9) * .8 + (w > 1 ? .12 : w > .6 ? -.08 : -.6) + (c > .6 ? .2 : 0) - (m.t - (p.got || -9) < .5 ? .1 : 0), q]); }
+      for (const q of mates(p)) { if (DOWN.has(q.act)) continue; const w = laneFree(p, q), dq = dHoop(q), oop = canOop(p, q) && sk > .3, v = oop ? 1.75 : odds(q, dq, contest(q)) * (is3(q.x, q.y, q.team) ? 3 : 2); if (dist(p, q) > 12 || (q.ai.cut > m.t && w < 1)) continue; V.push([oop ? 'oop' : 'pass', (v - bar * .9) * .8 + (w > 1 ? .12 : w > .6 ? -.08 : -.6) + (c > .6 ? .2 : 0) - (m.t - (p.got || -9) < .5 ? .1 : 0), q]); }
       V.push(['hold', .06 + (left > 9 ? .2 : 0) + (c < .3 ? 0 : -.1)]); for (const v of V) v[1] += gauss() * lerp(.24, .09, sk); V.sort((a, b) => b[1] - a[1]); const [k, , q] = V[0];
       if (left < 1.4 || last && m.clock < 1.2) { ai.err = 0; p.turbo = d < 4; shoot(p); return; }
       if (k === 'shoot') { ai.err = gauss() * .03; if (n1 < 1.5 && c > .35 && d > 2.6 && Math.random() < .3 * sk) { fake(p); ai.next = m.t + .45; ai.plan = { k: 'drive', y: 0 }; } else shoot(p); }
@@ -253,8 +263,12 @@ const Match = (() => {
     function offBall(p) {
       const ai = p.ai, h = B.own || (B.pass && B.pass.to), s = m.dir[p.team]; p.stance = false; if (!h || h === p) return; if (m.t > ai.spotT) {
         const n = P.length / 2, open = Object.keys(SPOTS).filter(k => { const [x, y] = spotAt(k, p.team); return hyp(x - h.x, y - h.y) > 3 && mates(p).every(q => q === h || !q.ai.spot || hyp(spotAt(q.ai.spot in SPOTS ? q.ai.spot : 'topo', p.team)[0] - x, spotAt(q.ai.spot in SPOTS ? q.ai.spot : 'topo', p.team)[1] - y) > 2.6); });
-        const W = k => { const [x, y] = spotAt(k, p.team); let v = rnd(1); v += Math.min(2, ...foes(p).map(q => hyp(q.x - x, q.y - y))) * .35; if (k.startsWith('ala') || k.startsWith('canto')) v += .3 + (p.st.sht - 5) * .06; if (k.startsWith('pote')) v += (p.st.dnk - 5) * .09; v -= hyp(p.x - x, p.y - y) * .04; if (y * h.y < 0) v += .25; return v; }; open.sort((a, b) => W(b) - W(a)); ai.spot = open[0] || 'topo'; ai.spotT = m.t + rnd(2, 4.2); ai.cut = n > 1 && s * h.x > 1 && dHoop(p) > 3 && Math.random() < .38 ? m.t + 1.3 : 0;
+        const W = k => { const [x, y] = spotAt(k, p.team); let v = rnd(1); v += Math.min(2, ...foes(p).map(q => hyp(q.x - x, q.y - y))) * .35; if (k.startsWith('ala') || k.startsWith('canto')) v += .5 + (p.st.sht - 5) * .06 + (k[0] === 'c' ? .2 : 0); if (k.startsWith('pote')) v += (p.st.dnk - 6) * .07 - (dHoop(h) < 5 ? .8 : 0); v -= hyp(p.x - x, p.y - y) * .04; if (y * h.y < 0) v += .25; return v; }; open.sort((a, b) => W(b) - W(a)); ai.spot = open[0] || 'topo'; ai.spotT = m.t + rnd(2, 4.2); ai.moved = m.t;
       }
+      const hd = dHoop(h), near = Math.min(...foes(p).map(q => DOWN.has(q.act) ? 9 : dist(p, q))), front = s * h.x > -.5, mate = m.cutter[p.team], run_ = B.own === h && (h.vx * (hoopX(p.team) - h.x) - h.vy * h.y) / (hd || 1);
+      ai.mk = near < 1.25 || laneFree(h, p) < .55 ? (ai.mk || 0) + 1 / 60 : 0; if (ai.mk > .9 && m.t - (ai.moved || 0) > 1.1) { ai.mk = 0; ai.spotT = 0; } // marked for too long: another place
+      if (front && !(mate && mate !== p && mate.ai.cut > m.t) && m.t > (ai.cutW || 0) && ai.cut < m.t && dHoop(p) > 3 && hd > 2.6 && Math.random() < (laneFree(p, { x: hoopX(p.team), y: 0 }) > 1.15 ? .75 : .06) * (.5 + skillOf(p.team)) / 60) { ai.cut = m.t + 1.25; ai.cutW = m.t + 4; m.cutter[p.team] = p; } // the way to the rim is free
+      if (run_ > 2 && hd < 5.5 && ai.cut < m.t && dHoop(p) < 4.6) { const g = spotAt((p.y || p.k - 1) > 0 ? 'cantoD' : 'cantoE', p.team); go(p, g[0], g[1], 1, true, .3); return; } // leaves the lane to who is driving
       let [x, y] = spotAt(ai.spot in SPOTS ? ai.spot : 'topo', p.team); if (ai.cut > m.t) { x = hoopX(p.team) - s * .9; y = Math.sign(p.y || 1) * .8; go(p, x, y, 1, true, .4); if (dHoop(p) < 3 && contest(p) < .3) p.call = Math.max(p.call || 0, .3); return; }
       const fast = s * p.x < 1; if (go(p, x, y, fast ? 1 : .8, fast || dist(p, { x, y }) > 5, .35) < .5) { face(p, h.x, h.y); if (contest(p) < .15 && dHoop(p) < 8) p.call = Math.max(p.call || 0, .25); }
     }
@@ -262,16 +276,17 @@ const Match = (() => {
     function defend(p, soft) {
       const sk = soft ? .5 : skillOf(p.team), ai = p.ai, h = B.own, gx = -m.dir[p.team] * C.HX; let man = p.man && p.man.team !== p.team ? p.man : foes(p)[0]; if (!man) return; p.hands = Math.max(0, p.hands);
       const ho = h || (B.pass && B.pass.to) || man, guard = q => foes(q).filter(f => !DOWN.has(f.act)).sort((a, b) => dist(a, q) - dist(b, q))[0]; const hd = hyp(gx - ho.x, ho.y); let help = false;
-      if (ho !== man && hd < 5.6) { const g = P.find(q => q.team === p.team && q.man === ho); const beaten = !g || DOWN.has(g.act) || hyp(gx - g.x, g.y) > hd + .25 || dist(g, ho) > 2.4; if (beaten) { const near = P.filter(q => q.team === p.team && q !== g && !DOWN.has(q.act)).sort((a, b) => dist(a, ho) - dist(b, ho))[0]; help = near === p; } }
-      const t = help ? ho : man, L = lagged(t, lerp(.34, .13, sk)), d = hyp(gx - L.x, L.y) || 1; let x, y;
+      if (ho !== man && hd < 5.6) { const g = P.find(q => q.team === p.team && q.man === ho); const beaten = !g || DOWN.has(g.act) || hyp(gx - g.x, g.y) > hd + .25 || dist(g, ho) > 2.4; if (beaten) { const near = P.filter(q => q.team === p.team && q !== g && !DOWN.has(q.act)).sort((a, b) => dist(a, ho) - dist(b, ho))[0]; help = near === p; } if (help) ai.hlp = m.t + .25; else if (m.t < (ai.hlp || 0)) help = true; }
+      let fast_ = false; const t = help ? ho : man, L = lagged(t, lerp(.34, .13, sk)), d = hyp(gx - L.x, L.y) || 1; let x, y;
       if (t === ho) { const gap = help ? 1 : clamp(lerp(1.75, 1.2, sk) - (d < 3 ? .3 : 0) + (d > 7 ? (d - 7) * .4 : 0), .8, 2.8); x = L.x + (gx - L.x) / d * gap; y = L.y - L.y / d * gap; if (m.safe > 0 && -m.dir[p.team] * L.x < 0) { x = -m.dir[p.team] * 1.5; y = L.y * .5; } }
+      else if (t.ai.cut > m.t && Math.random() < .5 + sk * .5) { const k = lerp(.5, .3, clamp(sk, 0, 1)); x = lerp(t.x, gx, k); y = lerp(t.y, 0, k); fast_ = true; } // goes along with who cuts, on the side of the rim
       else { const k = clamp(.22 + (hyp(L.x - ho.x, L.y - ho.y) - 3) * .03, .16, .42); x = lerp(L.x, gx, k); y = lerp(L.y, 0, k); x = lerp(x, ho.x, .12); y = lerp(y, ho.y, .12); if (-m.dir[p.team] * L.x < -1) x = -m.dir[p.team] * Math.max(2, 9 - 3 * p.k); }
-      const e = hyp(x - p.x, y - p.y), dm = dist(p, t); go(p, x, y, 1, e > (soft ? 2.4 : 1.7), .12); p.stance = dm < 3 && t === ho; if (dm < 3.2) face(p, t.x, t.y);
+      const e = hyp(x - p.x, y - p.y), dm = dist(p, t); go(p, x, y, 1, e > (soft ? 2.4 : fast_ ? .8 : 1.7), .12); p.stance = dm < 3 && t === ho; if (dm < 3.2) face(p, t.x, t.y); else if (!p.turbo && e < 3.5) { p.back = true; face(p, ho.x, ho.y); }
       if (soft) return;
       if (h && dist(p, h) < 2.2) { // reactions to a shot, steals
         const up = (h.act === 'shot' && !h.rel) || (h.act === 'lay' && h.t < .3) || (h.act === 'dunk' && h.t < h.T * .5) || h.act === 'hook';
-        if (up && ai.saw !== h.shotId) { ai.saw = h.shotId; if (Math.random() < lerp(.2, .6, sk) * (h.act === 'dunk' ? .7 : 1)) ai.jump = m.t + clamp(lerp(.27, .15, sk) + gauss() * .08, .05, .5) * (h.act === 'shot' ? 1 : .8); else p.hands = .5; }
-        const ex = B.own && h.act === 'move' && dist(p, h) < 1.25 && m.safe <= 0 && p.cd <= 0 ? lerp(.1, .5, sk) * (p.perk.includes('ladrao') ? 1.4 : 1) * (.6 + .06 * p.st.def) : 0; if (ex && Math.random() < ex / 60) steal(p);
+        if (up && h.shotId && ai.saw !== h.shotId) { ai.saw = h.shotId; if (Math.random() < lerp(.34, .82, sk) * (h.act === 'dunk' ? .7 : 1)) ai.jump = m.t + clamp(lerp(.27, .15, sk) + gauss() * .08, .05, .5) * (h.act === 'shot' ? 1 : .8); else p.hands = .5; }
+        const ex = B.own && h.act === 'move' && dist(p, h) < 1.25 && m.safe <= 0 && p.cd <= 0 ? lerp(.12, .75, sk) * (p.perk.includes('ladrao') ? 1.4 : 1) * (.6 + .06 * p.st.def) : 0; if (ex && Math.random() < ex / 60) steal(p);
       }
     }
 
@@ -305,7 +320,7 @@ const Match = (() => {
     function grab(p) { // a hand reaches for the ball
       const h = B.own; if (B.st === 'loose' && B.z < 1.7 && dist(p, B) < 1) { p.tried = true; p.won = true; own(p, 'pick'); return; } if (!h || h.team === p.team || m.safe > 0) return; if (!['move', 'drib', 'fake'].includes(h.act)) { if (h.act === 'shot' && h.t < h.tg && dist(p, h) < .9) { /* strips happen before the jump */ } else return; }
       const hx = p.x + Math.cos(p.th) * .5, hy = p.y + Math.sin(p.th) * .5, d = hyp(B.x - hx, B.y - hy); if (d > .62) return; p.tried = true; const b = Moves.bounce(h.bp), side = Math.sign(angd(h.th, Math.atan2(p.y - h.y, p.x - h.x))) === h.hand;
-      let c = .2 + .034 * (p.st.def - h.handle) + .3 * b + (side ? .12 : -.06) + (p.perk.includes('ladrao') ? .12 : 0) + (p.user ? .08 : 0) - (h.act === 'drib' ? .3 : 0) - (m.fire[h.team] > 0 ? .2 : 0) + (h.hold > 0 ? -.1 : 0); if (p.user && easy > 1.1) c += .12;
+      let c = .2 + .034 * (p.st.def - h.handle) + .3 * b + (side ? .12 : -.06) + (p.perk.includes('ladrao') ? .12 : 0) + (p.user ? .05 : 0) - (h.act === 'drib' ? .3 : 0) - (m.fire[h.team] > 0 ? .2 : 0) + (h.hold > 0 ? -.1 : 0); if (p.user && easy > 1.1) c += .12;
       if (Math.random() < c) { p.won = true; p.s.stl++; sync(p.team, 14, p); ev('steal', { p, q: h }); h.slowed = .35; h.dcd = .3; if (Math.random() < .68) { own(p, 'steal'); p.act = 'move'; p.boost = .9; m.stop = .05; } else { const a = p.th + rnd(-.7, .7) + Math.PI * (Math.random() < .5 ? 1 : 0); loose(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 2); B.last = p; } } else { p.slowed = .4; ev('miss', { p }); }
     }
 
@@ -313,18 +328,19 @@ const Match = (() => {
     function body(p, dt) {
       const has = B.own === p, fire = m.fire[p.team] > 0; p.slowed = Math.max(0, (p.slowed || 0) - dt); p.tired = Math.max(0, p.tired - dt);
       if (p.act === 'move') {
-        const l = hyp(p.wx, p.wy), turbo = p.turbo && l > .5 && (p.stam > 0 || fire) && p.tired <= 0; let v = p.run * (turbo ? 1.36 : 1) * (has ? .93 : 1) * (p.stance && !turbo ? .84 : 1) * (p.boost > 0 ? 1.12 : 1) * (fire ? 1.06 : 1) * (p.slowed > 0 ? .4 : 1) * (p.tired > 0 ? .35 : 1) * (p.hold > 0 ? .55 : 1); if ((m.locked && p.user) || (p.anim && STILL.has(p.anim))) v = 0;
+        const l = hyp(p.wx, p.wy), turbo = p.turbo && l > .5 && (p.stam > 0 || fire) && p.tired <= 0; let v = p.run * (turbo ? 1.36 : 1) * (has ? .93 : 1) * (p.stance && !turbo ? p.user ? .95 : .86 : 1) * (p.boost > 0 ? 1.12 : 1) * (fire ? 1.06 : 1) * (p.slowed > 0 ? .4 : 1) * (p.tired > 0 ? .35 : 1) * (p.hold > 0 ? .55 : 1); if ((m.locked && p.user) || (p.anim && STILL.has(p.anim))) v = 0;
         if (turbo && !fire) { p.stam -= (p.perk.includes('folego') ? 13 : 21) * dt * ct.drain * (1.12 - .02 * p.st.spd); if (p.stam <= 0) { p.stam = 0; p.tired = p.user ? .55 : .3; } } else p.stam = Math.min(100, p.stam + (l < .2 ? 19 : 12) * dt); p.tb = turbo;
-        const tx = p.wx * v, ty = p.wy * v, dx = tx - p.vx, dy = ty - p.vy, d = hyp(dx, dy), a = (l < .1 ? 30 : 25 + p.st.spd * .8) * ct.grip * dt; if (d > 1e-4) { const k = Math.min(1, a / d); p.vx += dx * k; p.vy += dy * k; if (d > 6.5 && k < 1 && p.z <= 0 && m.t - (p.sq || -9) > .9) { p.sq = m.t; ev('squeak', { p }); } }
-        const sp = hyp(p.vx, p.vy); let g = p.th; if (p.fx != null && (p.stance || sp < 1.2 || p.anim)) g = p.fx; else if (sp > .5) g = Math.atan2(p.vy, p.vx); else if (has) g = Math.atan2(-p.y, hoopX(p.team) - p.x); if (p.anim && (p.anim === 'tres' || STILL.has(p.anim))) g = Math.PI / 2; p.th += clamp(angd(p.th, g), -14 * dt, 14 * dt); p.fx = null;
+        const tx = p.wx * v, ty = p.wy * v, dx = tx - p.vx, dy = ty - p.vy, d = hyp(dx, dy), sp0 = hyp(p.vx, p.vy), to = (p.vx * p.wx + p.vy * p.wy) / (l || 1), a = (20 + 1.8 * p.st.spd) * (l < .1 ? 1.15 : to < 0 ? 1.5 : sp0 < p.run * .5 ? 1.35 : sp0 > p.run * .95 ? .62 : 1) * ct.grip * dt; /* quick first step, hard brake, and the sprint builds up */ if (d > 1e-4) { const k = Math.min(1, a / d); p.vx += dx * k; p.vy += dy * k; if (d > 6.5 && k < 1 && p.z <= 0 && m.t - (p.sq || -9) > .9) { p.sq = m.t; ev('squeak', { p }); } }
+        const sp = hyp(p.vx, p.vy); let g = p.th; if (p.fx != null && (p.stance || p.back || sp < 1.2 || p.anim)) g = p.fx; else if (sp > .5) g = Math.atan2(p.vy, p.vx); else if (has) g = Math.atan2(-p.y, hoopX(p.team) - p.x); if (p.anim && (p.anim === 'tres' || STILL.has(p.anim))) g = Math.PI / 2; p.th += clamp(angd(p.th, g), -14 * dt, 14 * dt); p.fx = null;
       } else if (p.act !== 'drib') p.stam = Math.min(100, p.stam + 6 * dt);
       if (!['lay', 'dunk', 'hang'].includes(p.act)) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.z > 0 || p.vz > 0) { p.vz -= C.PG * ct.grav * dt; p.z += p.vz * dt; if (p.z <= 0) { p.z = 0; p.vz = 0; } } }
       const lim = p.act === 'dunk' || p.act === 'hang' ? 99 : 0; if (!lim) { p.x = clamp(p.x, -C.HL - .2, C.HL + .2); p.y = clamp(p.y, -C.HW - .1, C.HW + .1); }
-      const sp = hyp(p.vx, p.vy); p.sp = clamp(sp / p.run, 0, 1.45); const ph0 = p.ph; if (p.act === 'move' || p.act === 'pass' || p.act === 'drib') { p.ph += sp * dt * .58; const c = Math.cos(p.th), s = Math.sin(p.th); if (sp > .3) { p.mf = clamp((p.vx * c + p.vy * s) / sp, -1, 1); p.ms = clamp((-p.vx * s + p.vy * c) / sp, -1, 1); } if (Math.floor(ph0 * 2) !== Math.floor(p.ph * 2) && sp > 2) ev('step', { p }); }
+      if (dt > 0) { const k = 1 - Math.exp(-dt * 11), n = 1 / (dt * 34); p.lx += (clamp((p.vx - (p.ux || 0)) * n, -1.3, 1.3) - p.lx) * k; p.ly += (clamp((p.vy - (p.uy || 0)) * n, -1.3, 1.3) - p.ly) * k; p.ux = p.vx; p.uy = p.vy; }
+      const sp = hyp(p.vx, p.vy); p.sp = clamp(sp / p.run, 0, 1.45); const ph0 = p.ph; if (p.act === 'move' || p.act === 'pass' || p.act === 'drib') { p.ph += sp * dt / Moves.stride(p.sp, p.ms); const c = Math.cos(p.th), s = Math.sin(p.th); if (sp > .3) { const k = 1 - Math.exp(-dt * 18); p.mf += (clamp((p.vx * c + p.vy * s) / sp, -1, 1) - p.mf) * k; p.ms += (clamp((-p.vx * s + p.vy * c) / sp, -1, 1) - p.ms) * k; } if (Math.floor(ph0 * 2) !== Math.floor(p.ph * 2) && sp > 2) ev('step', { p }); }
       if (has && p.act === 'move' && p.hold <= 0) { const b0 = p.bp; p.bp += dt * lerp(1.75, 2.7, clamp(p.sp / 1.36, 0, 1)); if (b0 % 1 < .5 && p.bp % 1 >= .5) ev('bounce', { p }); }
     }
     function collide() {
-      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j]; if (['lay', 'dunk', 'hang'].includes(a.act) || ['lay', 'dunk', 'hang'].includes(b.act) || Math.abs(a.z - b.z) > .9) continue; const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || .01, R = DOWN.has(a.act) || DOWN.has(b.act) ? .45 : .74; if (d < R) { const e = (R - d) / 2, nx = dx / d, ny = dy / d, wa = a.stance ? .3 : 1, wb = b.stance ? .3 : 1, s = wa + wb; a.x -= nx * e * 2 * wa / s; a.y -= ny * e * 2 * wa / s; b.x += nx * e * 2 * wb / s; b.y += ny * e * 2 * wb / s; if (a.team !== b.team) for (const [p, k] of [[a, 1], [b, -1]]) if (B.own === p) { const v = (p.vx * nx + p.vy * ny) * k; if (v > 0) { p.vx -= nx * v * k * .75; p.vy -= ny * v * k * .75; if (v > 3 && m.t - (p.bump || -9) > .5) { p.bump = m.t; ev('bump', { p }); } } } } }
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j]; if (['lay', 'dunk', 'hang'].includes(a.act) || ['lay', 'dunk', 'hang'].includes(b.act) || Math.abs(a.z - b.z) > .9) continue; const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || .01, R = DOWN.has(a.act) || DOWN.has(b.act) ? .45 : a.team === b.team ? .86 : .76; if (d < R) { const e = (R - d) / 2, nx = dx / d, ny = dy / d, wa = a.stance ? .3 : 1, wb = b.stance ? .3 : 1, s = wa + wb; a.x -= nx * e * 2 * wa / s; a.y -= ny * e * 2 * wa / s; b.x += nx * e * 2 * wb / s; b.y += ny * e * 2 * wb / s; if (a.team !== b.team) for (const [p, k] of [[a, 1], [b, -1]]) if (B.own === p) { const v = (p.vx * nx + p.vy * ny) * k; if (v > 0) { p.vx -= nx * v * k * .75; p.vy -= ny * v * k * .75; if (v > 3 && m.t - (p.bump || -9) > .5) { p.bump = m.t; ev('bump', { p }); } } } } }
     }
 
     // ---------- the ball ----------
@@ -395,7 +411,7 @@ const Match = (() => {
         if (!cfg.solo && !B.own && B.st === 'loose' && m.t - (m.swT || 0) > .5) { const L = m.pland || B, mine = P.filter(q => q.team === uT && !DOWN.has(q.act)).sort((a, b) => dist(a, L) - dist(b, L)); if (mine[0] && mine[0] !== u && dist(u, L) > dist(mine[0], L) + 1.6) { u.user = false; m.user = mine[0]; mine[0].user = true; m.swT = m.t; } }
       }
       if (ct.pads) for (const p of P) if (p.z <= 0) for (const s of [-1, 1]) if (hyp(p.x - s * ct.pads[0], p.y - ct.pads[1]) < .85) { if (m.t - (p.pad ?? -9) > 1 && p.sp > .3) ev('pad', { p }); p.pad = m.t; }
-      for (const p of P) { p.cp = false; if (m.phase === 'over') continue; if (p.user && !cfg.auto && m.phase === 'live') control(p, I, m.prev, dt); else if (cfg.brain && cfg.brain(p, dt, m)) { /* a script moves this one */ } else if (cfg.auto || !p.user) think(p, dt); else idle(p); }
+      m.odd = !m.odd; for (let i = 0; i < P.length; i++) { const p = P[m.odd ? i : P.length - 1 - i]; /* nobody always decides last */ p.cp = false; p.back = false; if (m.phase === 'over') continue; if (p.user && !cfg.auto && m.phase === 'live') control(p, I, m.prev, dt); else if (cfg.brain && cfg.brain(p, dt, m)) { /* a script moves this one */ } else if (cfg.auto || !p.user) think(p, dt); else idle(p); }
       m.prev = { ...I }; if (!m.user || m.phase !== 'live') m.target = null; for (const T of [0, 1]) if (m.sync[T] >= 100 && (T !== uT || cfg.auto) && m.phase === 'live' && Math.random() < dt) hype(T);
       rules(dt); if (m.phase === 'over') { for (const p of P) { p.t += dt; if (p.anim) { p.at += dt; } body(p, dt); } ballStep(dt); return; }
       for (const p of P) act(p, dt); for (const p of P) body(p, dt); collide(); ballStep(dt); if (cfg.tick) cfg.tick(m, dt);

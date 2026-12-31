@@ -12,10 +12,15 @@ const Moves = (() => {
   const bounce = p => { const q = ((p % 1) + 1) % 1; return 1 - Math.abs(q * 2 - 1) ** 1.7; };                  // 0 in the hand, 1 on the floor
 
   // ----- legs shared by almost everything -----
+  // A planted foot goes back exactly as much as the body goes ahead: match.js moves the phase by distance / stride(). reach in units, duty = share of the turn with the foot down
+  const reach = (q, ms) => lerp(10, 21, q) * (1 - .36 * Math.min(1, Math.abs(ms || 0))), duty = q => lerp(.6, .4, q), stride = (sp, ms) => { const q = clamp(sp, .07, 1.4) / 1.4; return 2 * reach(q, ms) * .019 / duty(q); };
+  function tilt(P, a) { // weight: leans into the first step and into the turn, sits back to brake
+    const f = clamp(a.ax || 0, -1.2, 1.2), r = clamp(a.ay || 0, -1.2, 1.2); P.lf += f > 0 ? f * .26 : f * .36; P.ls += r * .3; if (f < -.25) { const b = -f - .25; P.hip[2] -= 5.5 * b; P.fr[0] += 8 * b; P.fl[0] += 8 * b; } else P.hip[2] -= 2 * Math.max(f, Math.abs(r));
+  }
   function legs(P, a, crouch = 0, wide = 0) {
     const v = a.sp || 0; if (v < .07) { P.fr = [1.5, 6 + wide, 0, 0]; P.fl = [-1.5, -6 - wide, 0, 0]; P.hip = [0, 0, 31 - crouch + S((a.tm || 0) * 2.7) * .55]; return; }
-    const q = clamp(v, 0, 1.4) / 1.4, A = lerp(6, 19, q), L = lerp(3, 13, q), mf = a.mf ?? 1, ms = a.ms || 0;
-    const one = (p, side) => { p = ((p % 1) + 1) % 1; let d, u = 0, pi = 0; if (p < .5) { const k = p / .5; d = lerp(A, -A, k); if (k > .72) { pi = -(k - .72) * 2.6; u = (k - .72) * 5; } else if (k < .2) pi = (.2 - k) * 1.8; } else { const k = (p - .5) / .5; d = lerp(-A, A, smooth(k)); u = S(PI * k) * L * (k < .5 ? 1.25 : 1); pi = lerp(-.95, .35, k); } return [d * mf, side * (6 + wide) + d * ms * .8, u, pi * Math.abs(mf) * (mf < 0 ? -.4 : 1)]; };
+    const q = clamp(v, 0, 1.4) / 1.4, mf = a.mf ?? 1, ms = a.ms || 0, A = reach(q, ms), L = lerp(3, 14, q) * (1 - .5 * Math.abs(ms)), st = duty(q);
+    const one = (p, side) => { p = ((p % 1) + 1) % 1; let d, u = 0, pi = 0; if (p < st) { const k = p / st; d = lerp(A, -A, k); if (k > .72) { pi = -(k - .72) * 2.6; u = (k - .72) * 5; } else if (k < .2) pi = (.2 - k) * 1.8; } else { const k = (p - st) / (1 - st); d = lerp(-A, A, smooth(k)); u = S(PI * k) * L * (k < .5 ? 1.25 : 1); pi = lerp(-.95, .35, k); } return [d * mf, side * (6 + wide) + d * ms, u, pi * Math.abs(mf) * (mf < 0 ? -.4 : 1)]; };
     P.fr = one(a.ph, 1); P.fl = one(a.ph + .5, -1); P.hip = [0, 0, 31 - crouch - q * 2.4 + Math.abs(S(a.ph * TAU + .5)) * lerp(.8, 3, q)]; P.lf = (.04 + .3 * q * q) * mf; P.ls = .12 * q * ms; P.tw = C(a.ph * TAU) * .22 * q * mf;
   }
   const swing = (P, a) => { const q = clamp(a.sp || 0, 0, 1.4) / 1.4, w = C(a.ph * TAU), u = lerp(21, 36, q), r = lerp(5, 15, q); if ((a.sp || 0) < .07) { const b = S((a.tm || 0) * 2.7) * .5; P.hr = [2, 12, 21 + b]; P.hl = [2, -12, 21 + b]; return; } P.hr = [-w * r + 3 * q, 12.5, u + Math.max(0, -w) * 7 * q]; P.hl = [w * r + 3 * q, -12.5, u + Math.max(0, w) * 7 * q]; };
@@ -130,8 +135,8 @@ const Moves = (() => {
   M.aponta = (P, a) => { legs(P, a); const q = smooth(clamp((a.t ?? 1) * 5, 0, 1)); P.hr = [lerp(4, 31, q), 7, lerp(24, 50, q)]; P.hl = [2, -14, 27]; P.lf = .08 * q; };
 
   const NUM = ['lf', 'ls', 'tw', 'yaw', 'hy', 'ht', 'rot', 'sx', 'sy', 'kn'], VEC = ['hip', 'hd', 'fr', 'fl', 'hr', 'hl', 'shr', 'shl'];
-  function make(name, a) { const P = fresh(); (M[name] || M.livre)(P, a); return P; }
+  function make(name, a) { const P = fresh(); (M[name] || M.livre)(P, a); if (a.ax || a.ay) tilt(P, a); return P; }
   // Between two poses; turns made by a move (yaw, rot) are not mixed.
   function blend(A, B, k) { if (!A || k >= 1) return B; for (const n of NUM) if (n !== 'yaw' && n !== 'rot') B[n] = lerp(A[n], B[n], k); for (const n of VEC) { const p = A[n], q = B[n]; for (let i = 0; i < q.length; i++) q[i] = lerp(p[i], q[i], k); } if (A.ball && B.ball) for (let i = 0; i < 3; i++) B.ball[i] = lerp(A.ball[i], B.ball[i], k); return B; }
-  return { make, blend, list: M, bounce };
+  return { make, blend, list: M, bounce, stride };
 })();
