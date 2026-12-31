@@ -8,7 +8,9 @@ Depois vem a Liga: vinte times, você começa em último e sobe até o 1º lugar
 
 A segunda parte da história passa por todas as cidades: são oito arcos e mais de noventa etapas, atrás dos cartões-postais da camisa 17. O roteiro está em `js/roteiro.js`, em texto simples, e `node tests/roteiro.js` confere as falas e estima a duração.
 
-Para voltar sempre: o Jogo do dia muda a cada data, e as 30 conquistas dão moedas e bolas novas.
+Para voltar sempre: o Jogo do dia muda a cada data, e as 33 conquistas dão moedas e bolas novas.
+
+Todo mundo evolui: os amigos ganham nível, pontos de treino e uma segunda habilidade no nível 5. O personagem principal escolhe habilidades especiais nos níveis 3, 6, 9, 13 e 17.
 
 ## Comandos
 
@@ -39,6 +41,7 @@ Depois abra `http://localhost:8000`.
 - `js/data.js`: personagens, turmas, golpes, itens e falas.
 - `js/towns.js` e `js/liga.js`: as cinco cidades, os vinte times, o ranking e os eventos.
 - `js/roteiro.js` e `js/saga.js`: o texto e o motor da segunda parte da história.
+- `js/evol.js`: nível, treino e habilidades dos amigos e do personagem principal.
 - `js/extra.js`: Jogo do dia, conquistas e bolas.
 - `js/story.js`: a história, o treino e as cenas.
 - `tools/build_assets.py`: gera as imagens de `assets/`.

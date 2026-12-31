@@ -40,18 +40,18 @@ const Match = (() => {
     function contest(p, x = p.x, y = p.y) { // 0 open .. 1 smothered
       let c = 0; const hx = hoopX(p.team), dh = hyp(hx - x, y) || 1;
       for (const q of foes(p)) { if (DOWN.has(q.act)) continue; const d = hyp(q.x - x, q.y - y); if (d > 1.9) continue; const front = ((hx - x) * (q.x - x) + (0 - y) * (q.y - y)) / (dh * (d || 1)); let f = clamp((1.8 - d) / 1.15, 0, 1) * (front > -.2 ? 1 : .45); f *= q.z > .15 || q.hands > 0 ? 1 : .5; f *= .72 + .035 * q.st.def; c = Math.max(c, f); }
-      if (p.perk === 'frio') c *= .45; if (p.moves && p.moves.frio) c *= .75; if (p.fadeT > 0) c *= .55; return clamp(c, 0, 1);
+      if (p.perk.includes('frio')) c *= .45; if (p.moves && p.moves.frio) c *= .75; if (p.fadeT > 0) c *= .55; return clamp(c, 0, 1);
     }
     const falloff = d => d < 3 ? 1 : d < 6 ? lerp(1, .9, (d - 3) / 3) : d < 7.6 ? lerp(.9, .72, (d - 6) / 1.6) : d < 11 ? lerp(.72, .3, (d - 7.6) / 3.4) : clamp(.3 - (d - 11) * .04, .06, .3);
     function green(p, d, c) { // half width of the perfect window, in seconds
-      let g = .026 + .0042 * p.st.sht; g *= falloff(d) * (1 - .5 * c) * easy; if (m.fire[p.team] > 0) g *= 1.75; if (m.t - p.got < .9) g *= 1.15; if (p.perk === 'tres' && d > 5.6) g *= 1.3; return g;
+      let g = .026 + .0042 * p.st.sht; g *= falloff(d) * (1 - .5 * c) * easy; if (m.fire[p.team] > 0) g *= 1.75; if (m.t - p.got < .9) g *= 1.15; if (p.perk.includes('tres') && d > 5.6) g *= 1.3; if (p.perk.includes('decisivo') && m.clock < 30) g *= 1.3; return g;
     }
     function odds(p, d, c, team = p.team) { // chance of a shot by the computer
       const base = d < 1.6 ? .82 : d < 3 ? lerp(.82, .66, (d - 1.6) / 1.4) : d < 6.2 ? lerp(.66, .53, (d - 3) / 3.2) : d < 7.6 ? lerp(.53, .4, (d - 6.2) / 1.4) : clamp(.4 - (d - 7.6) * .11, .03, .4);
-      return clamp(base * (1 - .62 * c) * (.74 + .042 * p.st.sht) * lerp(.84, 1.14, skillOf(team)) + (m.fire[team] > 0 ? .16 : 0) + (p.perk === 'tres' && d > 5.6 ? .07 : 0), .02, .97);
+      return clamp(base * (1 - .62 * c) * (.74 + .042 * p.st.sht) * lerp(.84, 1.14, skillOf(team)) + (m.fire[team] > 0 ? .16 : 0) + (p.perk.includes('tres') && d > 5.6 ? .07 : 0) + (p.perk.includes('decisivo') && m.clock < 30 ? .08 : 0), .02, .97);
     }
-    const sync = (team, v, p) => { if (m.fire[team] > 0 || m.mode !== 'match') return; if (p && p.perk === 'maestro') v *= 1.3; const was = m.sync[team]; m.sync[team] = clamp(was + v * (cfg.teams[team].sync ?? 1), 0, 100); if (was < 100 && m.sync[team] >= 100) ev('syncFull', { team }); };
-    function hype(team) { if (m.sync[team] < 100 || m.fire[team] > 0 || m.phase === 'over') return false; m.sync[team] = 0; m.fireT[team] = m.fire[team] = 12 + (P.some(q => q.team === team && q.perk === 'cha') ? 3 : 0); m.stop = .45; ev('fire', { team }); return true; }
+    const sync = (team, v, p) => { if (m.fire[team] > 0 || m.mode !== 'match') return; if (p && p.perk.includes('maestro')) v *= 1.3; const was = m.sync[team]; m.sync[team] = clamp(was + v * (cfg.teams[team].sync ?? 1), 0, 100); if (was < 100 && m.sync[team] >= 100) ev('syncFull', { team }); };
+    function hype(team) { if (m.sync[team] < 100 || m.fire[team] > 0 || m.phase === 'over') return false; m.sync[team] = 0; m.fireT[team] = m.fire[team] = 12 + (P.some(q => q.team === team && q.perk.includes('cha')) ? 3 : 0); m.stop = .45; ev('fire', { team }); return true; }
 
     // ---------- where the ball is while somebody holds it ----------
     function poseOf(p) {
@@ -271,7 +271,7 @@ const Match = (() => {
       if (h && dist(p, h) < 2.2) { // reactions to a shot, steals
         const up = (h.act === 'shot' && !h.rel) || (h.act === 'lay' && h.t < .3) || (h.act === 'dunk' && h.t < h.T * .5) || h.act === 'hook';
         if (up && ai.saw !== h.shotId) { ai.saw = h.shotId; if (Math.random() < lerp(.2, .6, sk) * (h.act === 'dunk' ? .7 : 1)) ai.jump = m.t + clamp(lerp(.27, .15, sk) + gauss() * .08, .05, .5) * (h.act === 'shot' ? 1 : .8); else p.hands = .5; }
-        const ex = B.own && h.act === 'move' && dist(p, h) < 1.25 && m.safe <= 0 && p.cd <= 0 ? lerp(.1, .5, sk) * (p.perk === 'ladrao' ? 1.4 : 1) * (.6 + .06 * p.st.def) : 0; if (ex && Math.random() < ex / 60) steal(p);
+        const ex = B.own && h.act === 'move' && dist(p, h) < 1.25 && m.safe <= 0 && p.cd <= 0 ? lerp(.1, .5, sk) * (p.perk.includes('ladrao') ? 1.4 : 1) * (.6 + .06 * p.st.def) : 0; if (ex && Math.random() < ex / 60) steal(p);
       }
     }
 
@@ -297,7 +297,7 @@ const Match = (() => {
     }
     function slam(p) {
       p.rel = true; p.rt = 0; const c = contest(p), blk = foes(p).filter(q => q.act === 'block' && q.z > .2 && dist(p, q) < 1.15).sort((a, b) => dist(a, p) - dist(b, p))[0]; let ok = true;
-      if (blk && Math.random() < clamp(.3 + .055 * (blk.st.def - p.st.dnk) + (blk.perk === 'muralha' ? .12 : 0) - (m.fire[p.team] > 0 ? .25 : 0), .05, .75)) { ok = false; blk.hit = true; blk.rt = 0; blk.s.blk++; sync(blk.team, 18, blk); m.stop = .1; m.shake = .5; B.x = p.x1; B.y = p.y1; B.z = 3.3; loose(-m.dir[p.team] * rnd(3, 5), rnd(-2.5, 2.5), rnd(1, 3)); B.last = blk; ev('block', { p: blk, q: p, dunk: true }); }
+      if (blk && Math.random() < clamp(.3 + .055 * (blk.st.def - p.st.dnk) + (blk.perk.includes('muralha') ? .12 : 0) - (m.fire[p.team] > 0 ? .25 : 0), .05, .75)) { ok = false; blk.hit = true; blk.rt = 0; blk.s.blk++; sync(blk.team, 18, blk); m.stop = .1; m.shake = .5; B.x = p.x1; B.y = p.y1; B.z = 3.3; loose(-m.dir[p.team] * rnd(3, 5), rnd(-2.5, 2.5), rnd(1, 3)); B.last = blk; ev('block', { p: blk, q: p, dunk: true }); }
       else if (!blk && c > .75 && Math.random() < .12) { ok = false; B.x = p.x1; B.z = 3.3; B.y = 0; loose(-m.dir[p.team] * rnd(3, 5.5), rnd(-2, 2), rnd(3, 5)); ev('rimout', { p }); }
       p.ok = ok; p.oopOk = false; if (!ok) return; const s = m.dir[p.team], down = foes(p).filter(q => !DOWN.has(q.act) && dist(p, q) < 1.25 && q.z < 1); p.s.a++; B.own = null; B.shot = { p, team: p.team, pts: 2, make: true, perf: '', t: m.t, dunk: p.kind, c, oop: p.kind === 'aereo' }; B.st = 'shot'; B.x = s * C.HX; B.y = 0; B.z = C.RZ - .02; B.vx = 0; B.vy = 0; B.vz = -5.5; B.last = p; B.age = 0;
       if (down.length && (p.st.dnk >= 5 || m.fire[p.team] > 0)) { const q = down[0]; set(q, 'poster', 1.55); q.th = s > 0 ? Math.PI : 0; q.vx = -s * 2.4; q.vy = (q.y - p.y) * 1.5 || rnd(-1, 1); q.vz = 0; q.z = 0; m.poster = { p, q }; } m.stop = .07; m.shake = 1; m.slowT = .42; m.slow = .35; ev('dunk', { p, kind: p.kind, poster: down[0], oop: p.kind === 'aereo' }); scored(s);
@@ -305,7 +305,7 @@ const Match = (() => {
     function grab(p) { // a hand reaches for the ball
       const h = B.own; if (B.st === 'loose' && B.z < 1.7 && dist(p, B) < 1) { p.tried = true; p.won = true; own(p, 'pick'); return; } if (!h || h.team === p.team || m.safe > 0) return; if (!['move', 'drib', 'fake'].includes(h.act)) { if (h.act === 'shot' && h.t < h.tg && dist(p, h) < .9) { /* strips happen before the jump */ } else return; }
       const hx = p.x + Math.cos(p.th) * .5, hy = p.y + Math.sin(p.th) * .5, d = hyp(B.x - hx, B.y - hy); if (d > .62) return; p.tried = true; const b = Moves.bounce(h.bp), side = Math.sign(angd(h.th, Math.atan2(p.y - h.y, p.x - h.x))) === h.hand;
-      let c = .2 + .034 * (p.st.def - h.handle) + .3 * b + (side ? .12 : -.06) + (p.perk === 'ladrao' ? .12 : 0) + (p.user ? .08 : 0) - (h.act === 'drib' ? .3 : 0) - (m.fire[h.team] > 0 ? .2 : 0) + (h.hold > 0 ? -.1 : 0); if (p.user && easy > 1.1) c += .12;
+      let c = .2 + .034 * (p.st.def - h.handle) + .3 * b + (side ? .12 : -.06) + (p.perk.includes('ladrao') ? .12 : 0) + (p.user ? .08 : 0) - (h.act === 'drib' ? .3 : 0) - (m.fire[h.team] > 0 ? .2 : 0) + (h.hold > 0 ? -.1 : 0); if (p.user && easy > 1.1) c += .12;
       if (Math.random() < c) { p.won = true; p.s.stl++; sync(p.team, 14, p); ev('steal', { p, q: h }); h.slowed = .35; h.dcd = .3; if (Math.random() < .68) { own(p, 'steal'); p.act = 'move'; p.boost = .9; m.stop = .05; } else { const a = p.th + rnd(-.7, .7) + Math.PI * (Math.random() < .5 ? 1 : 0); loose(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 2); B.last = p; } } else { p.slowed = .4; ev('miss', { p }); }
     }
 
@@ -314,7 +314,7 @@ const Match = (() => {
       const has = B.own === p, fire = m.fire[p.team] > 0; p.slowed = Math.max(0, (p.slowed || 0) - dt); p.tired = Math.max(0, p.tired - dt);
       if (p.act === 'move') {
         const l = hyp(p.wx, p.wy), turbo = p.turbo && l > .5 && (p.stam > 0 || fire) && p.tired <= 0; let v = p.run * (turbo ? 1.36 : 1) * (has ? .93 : 1) * (p.stance && !turbo ? .84 : 1) * (p.boost > 0 ? 1.12 : 1) * (fire ? 1.06 : 1) * (p.slowed > 0 ? .4 : 1) * (p.tired > 0 ? .35 : 1) * (p.hold > 0 ? .55 : 1); if ((m.locked && p.user) || (p.anim && STILL.has(p.anim))) v = 0;
-        if (turbo && !fire) { p.stam -= 21 * dt * ct.drain * (1.12 - .02 * p.st.spd); if (p.stam <= 0) { p.stam = 0; p.tired = p.user ? .55 : .3; } } else p.stam = Math.min(100, p.stam + (l < .2 ? 19 : 12) * dt); p.tb = turbo;
+        if (turbo && !fire) { p.stam -= (p.perk.includes('folego') ? 13 : 21) * dt * ct.drain * (1.12 - .02 * p.st.spd); if (p.stam <= 0) { p.stam = 0; p.tired = p.user ? .55 : .3; } } else p.stam = Math.min(100, p.stam + (l < .2 ? 19 : 12) * dt); p.tb = turbo;
         const tx = p.wx * v, ty = p.wy * v, dx = tx - p.vx, dy = ty - p.vy, d = hyp(dx, dy), a = (l < .1 ? 30 : 25 + p.st.spd * .8) * ct.grip * dt; if (d > 1e-4) { const k = Math.min(1, a / d); p.vx += dx * k; p.vy += dy * k; if (d > 6.5 && k < 1 && p.z <= 0 && m.t - (p.sq || -9) > .9) { p.sq = m.t; ev('squeak', { p }); } }
         const sp = hyp(p.vx, p.vy); let g = p.th; if (p.fx != null && (p.stance || sp < 1.2 || p.anim)) g = p.fx; else if (sp > .5) g = Math.atan2(p.vy, p.vx); else if (has) g = Math.atan2(-p.y, hoopX(p.team) - p.x); if (p.anim && (p.anim === 'tres' || STILL.has(p.anim))) g = Math.PI / 2; p.th += clamp(angd(p.th, g), -14 * dt, 14 * dt); p.fx = null;
       } else if (p.act !== 'drib') p.stam = Math.min(100, p.stam + 6 * dt);
@@ -343,18 +343,18 @@ const Match = (() => {
       if (m.phase === 'live' && B.st === 'loose' || (m.phase === 'live' && B.st === 'shot' && B.shot && !B.shot.make && B.vz < 0)) take();
     }
     function swat(h) { // blocks
-      const sh = h || (B.shot && B.shot.p); if (!sh || (B.shot && B.shot.dunk)) return; for (const p of P) { if (p.team === sh.team || p.act !== 'block' || p.blk || p.z < .1) continue; const x = p.x + Math.cos(p.th) * .22, y = p.y + Math.sin(p.th) * .22, z = p.z + 2.38, d = Math.sqrt((B.x - x) ** 2 + (B.y - y) ** 2 + ((B.z - z) * .7) ** 2), R = (p.user ? .54 : .27) + .014 * p.st.def + (p.perk === 'muralha' ? .14 : 0) - (sh.fade ? .14 : 0); if (d < R) {
+      const sh = h || (B.shot && B.shot.p); if (!sh || (B.shot && B.shot.dunk)) return; for (const p of P) { if (p.team === sh.team || p.act !== 'block' || p.blk || p.z < .1) continue; const x = p.x + Math.cos(p.th) * .22, y = p.y + Math.sin(p.th) * .22, z = p.z + 2.38, d = Math.sqrt((B.x - x) ** 2 + (B.y - y) ** 2 + ((B.z - z) * .7) ** 2), R = (p.user ? .54 : .27) + .014 * p.st.def + (p.perk.includes('muralha') ? .14 : 0) - (sh.fade ? .14 : 0); if (d < R) {
         p.blk = true; if (m.fire[sh.team] > 0 && Math.random() < .4) continue; p.hit = true; p.rt = 0; p.s.blk++; sync(p.team, 15, p); if (!B.shot) sh.s.a++; const s = m.dir[sh.team], catchIt = Math.random() < .2 + .02 * p.st.def; m.stop = .09; m.shake = .45; if (h) h.rel = true; ev('block', { p, q: sh }); if (catchIt) { p.act = 'reb'; p.rt = 0; own(p, 'blk'); } else { loose(-s * rnd(2.5, 5), rnd(-2.6, 2.6), rnd(.6, 2.4)); B.last = p; } return; } }
     }
     function take() { // somebody reaches the free ball
       if (cfg.noTake) return;
-      let best = null, bd = 9; for (const p of P) { if (DOWN.has(p.act) || ['shot', 'dunk', 'hang', 'lay', 'pass', 'hook'].includes(p.act)) continue; if (B.last === p && B.age < .22) continue; const d = dist(p, B), top = p.z + (p.act === 'reb' || p.act === 'block' ? 2.5 : 1.75), low = p.act === 'reb' ? .9 : 0; if (d < (p.act === 'reb' ? .66 : p.dive > 0 ? .85 : .56) && B.z < top && B.z > p.z + low - .2) { const v = d - (p.act === 'reb' ? .25 : 0) - .015 * p.st.def; if (v < bd) { bd = v; best = p; } } }
+      let best = null, bd = 9; for (const p of P) { if (DOWN.has(p.act) || ['shot', 'dunk', 'hang', 'lay', 'pass', 'hook'].includes(p.act)) continue; if (B.last === p && B.age < .22) continue; const d = dist(p, B), top = p.z + (p.act === 'reb' || p.act === 'block' ? 2.5 : 1.75), low = p.act === 'reb' ? .9 : 0; const mag = p.perk.includes('rebote') && (B.wasShot || B.shot) ? .16 : 0; if (d < (p.act === 'reb' ? .66 : p.dive > 0 ? .85 : .56) + mag && B.z < top && B.z > p.z + low - .2) { const v = d - (p.act === 'reb' ? .25 : 0) - .015 * p.st.def - mag; if (v < bd) { bd = v; best = p; } } }
       if (best) { const reb = B.wasShot || (B.shot && !B.shot.make); B.wasShot = null; best.rt = 0; own(best, reb ? 'reb' : 'pick'); if (best.act === 'reb') { best.rel = false; best.hit = true; } if (reb) sync(best.team, 3, best); }
     }
     function passStep(dt) {
       const ps = B.pass, q = ps.to; ps.t += dt; if (ps.oop) return oopStep(ps, q);
       const k = clamp(ps.t / ps.T, 0, 1), cx = q.x + Math.cos(q.th) * .25, cy = q.y + Math.sin(q.th) * .25, z1 = q.z + 1.02; B.x = lerp(ps.x0, cx, k); B.y = lerp(ps.y0, cy, k); B.z = ps.kind === 'picado' ? (k < .58 ? lerp(ps.z0, C.BR, k / .58) : lerp(C.BR, z1, smooth((k - .58) / .42))) : lerp(ps.z0, z1, k) + Math.sin(k * Math.PI) * (ps.kind === 'alto' ? 1.1 + ps.d * .05 : .12); if (ps.kind === 'picado' && !ps.bnc && k > .58) { ps.bnc = true; ev('floor', { v: 4 }); } B.vx = (cx - ps.x0) / ps.T; B.vy = (cy - ps.y0) / ps.T;
-      for (const p of foes(q)) { if (ps.tried.has(p) || DOWN.has(p.act) || p.z > .5) continue; const d = dist(p, B); if (d < .56 && B.z < p.z + 2.15 && k > .08 && k < .97) { ps.tried.add(p); let c = .16 + .045 * p.st.def + (p.user ? .12 : 0) + (p.act === 'steal' ? .3 : 0) - (ps.kind === 'picado' ? .1 : 0) - (ps.from.perk === 'maestro' ? .12 : 0) - ps.from.bond * .015; if (m.fire[q.team] > 0) c = 0; if (Math.random() < c) { p.s.stl++; sync(p.team, 12, p); ev('steal', { p, q: ps.from, cut: true }); if (Math.random() < .75) { own(p, 'cut'); p.boost = .8; } else { loose(rnd(-3, 3), rnd(-3, 3), 2); B.last = p; } return; } } }
+      for (const p of foes(q)) { if (ps.tried.has(p) || DOWN.has(p.act) || p.z > .5) continue; const d = dist(p, B); if (d < .56 && B.z < p.z + 2.15 && k > .08 && k < .97) { ps.tried.add(p); let c = .16 + .045 * p.st.def + (p.user ? .12 : 0) + (p.act === 'steal' ? .3 : 0) - (ps.kind === 'picado' ? .1 : 0) - (ps.from.perk.includes('maestro') ? .12 : 0) - ps.from.bond * .015; if (m.fire[q.team] > 0) c = 0; if (Math.random() < c) { p.s.stl++; sync(p.team, 12, p); ev('steal', { p, q: ps.from, cut: true }); if (Math.random() < .75) { own(p, 'cut'); p.boost = .8; } else { loose(rnd(-3, 3), rnd(-3, 3), 2); B.last = p; } return; } } }
       if (k >= 1) { if (DOWN.has(q.act)) { loose(B.vx * .4, B.vy * .4, 1); return; } if (['reb', 'block'].includes(q.act)) set(q, 'move'); m.assist = { p: ps.from, q, t: m.t }; own(q, 'pass'); m.assist = { p: ps.from, q, t: m.t }; if (q.quick) { q.quick = false; } }
     }
     function oopStep(ps, q) { // the receiver runs up and the two meet in the air
