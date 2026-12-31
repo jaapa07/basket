@@ -88,7 +88,10 @@ const Story = (() => {
       cine(true); eu().th = Math.PI; await UI.fade(false, 600); Snd.music('vila'); await go('eu', 832, 1160, 96); look('eu', 'lurdes'); look('lurdes', 'eu'); await say('lurdes', 'Chegou! E bem na hora.'); let i = await ask('lurdes', 'Quer água? Quer bolo? Quer os dois?', ['Que horas são, vó?', 'Os dois.']); await say('lurdes', i ? 'Isso. Come primeiro. São 16h59, dá tempo.' : '16h59.'); await cam(1240, 740, 1.3, .8); await say('lurdes', 'O relógio da praça parou faz dez anos. Faltava um minuto para as cinco.'); await say('lurdes', 'E aqui, às cinco em ponto, a vila inteira largava tudo e ia jogar basquete. Era o Basket Time.'); await cam(eu().x, eu().y - 20, .7, .9); i = await ask('lurdes', 'Aí ninguém jogou mais. Todo mundo combinou de esperar dar cinco horas.', ['Há DEZ anos?!', 'E ninguém comprou outro relógio?']); await say('lurdes', i ? 'E desrespeitar o horário? Que ideia.' : 'O povo daqui é muito pontual.');
       anim('lurdes', 'oferece'); await say('lurdes', 'Toma. Estava no armário, reclamando.'); UI.hush(); await UI.prize({ title: 'BOLA DE BASQUETE', icon: 'bola', name: 'Um pouco murcha, muito querida', text: 'Tem um nome escrito à caneta. A tinta apagou quase toda.' }); eu().noball = false; s.flags.ball = 1; anim('lurdes', 'livre'); await say('lurdes', 'Vem para o quintal. Quero ver se você herdou a mão ou só o nariz.'); UI.hush(); UI.cine(false); await tutorial();
     });
-    await dogScene();
+    s.flags.tut = 1; await dogScene();
+  }
+  async function back() { // the game was closed during the training: goes on from there
+    const s = S(); Game.world(800, 1262); if (!s.flags.tut) await Game.scened(tutorial); s.flags.tut = 1; await dogScene();
   }
   async function tutorial() {
     await UI.fade(true); const lu = { ...Game.rivalP('lurdes', { c1: '#ffffff', c2: '#d8302f' }, 6), look: LOOK('lurdes'), num: null }; let skip = false, L = { k: 'olha' }, seen = {}, made = 0; const me = { ...Game.heroP(), look: Game.look() };
@@ -215,6 +218,6 @@ const Story = (() => {
   async function door(o) { const id = { cafe: 'coco', loja: 'lojista', radio: 'iara', vito: 'vito', kiosk: 'rosa', dojo: 'monge', lurdes: 'lurdes', arena: 'guarda' }[o.door]; if (o.door === 'arcade') return arcade(); if (id && E(id)) { look(id, 'eu'); return talk(id); } const L = SIGNS[o.door] || SIGNS.x; if (S().ch >= 7 && o.door === 'ginasio') return say(null, 'Ginásio dos Ponteiros. A porta está aberta. A foto está limpa. Tem mais gente nela agora.'); await say(null, S().ch >= 7 ? pick(['Placa na porta: "Fui jogar. Volto quando acabar."', 'Lá dentro alguém procura um tênis, correndo.', 'Um bilhete: "Na praça! Traz a bola!"']) : pick(L)); }
   function aro() { const k = S().aros.length; UI.toast(k < 7 ? `Cestas de rua: ${k} de 7` : 'As sete cestas de rua! Fale com o Oto no ginásio.', 'bola', 3200); Game.save(); }
   function fire(k) { if (k === 'album') { S().coins += 150; setTimeout(() => UI.toast('Álbum completo! 150 moedas de prêmio', 'figu', 4000), 900); } }
-  function resume() { const s = S(); if (s.ch === 0) { if (!s.flags.ball && s.step !== 'cao') { start(); return; } if (s.step === 'cao') { s.flags.ball = 0; Game.world(836, 1262); chase(); } } else if (s.ch === 7 && !s.flags.fim) ending(true); }
+  function resume() { const s = S(); if (s.ch === 0) { if (s.step === 'casa') return s.flags.ball ? back() : start(); if (s.step === 'cao') { s.flags.ball = 0; Game.world(836, 1262); chase(); } } else if (s.ch === 7 && !s.flags.fim) ending(true); }
   return { start, cast, goal, marks, chapter, light, talk, door, items, took, aro, fire, away, resume, near: null, tutorial, join, friend, giftShop, arcade, SC };
 })();
