@@ -96,3 +96,6 @@ body[data-dev=touch] #dica { display: none; } body[data-dev=touch] #acao { botto
 .item[disabled]{opacity:.5}
 @media(max-width:760px){.lig{grid-template-columns:1fr!important}.rank{max-height:44vh}.lin{grid-template-columns:42px 34px 1fr auto;font-size:17px}.lin em{font-size:13px;padding:2px 5px}}
 @keyframes pop{from{transform:translateX(-50%) scale(.6);opacity:0}}
+.lin span{white-space:nowrap}.lin small{overflow:hidden;text-overflow:ellipsis}.abas button{flex:none}.item .hh{flex:none;min-width:80px}.lista.tres .hh{min-width:72px;font-size:12px}
+@media(max-width:900px){.lin em{font-size:0;padding:0;width:30px;height:30px;display:grid;place-items:center}.lin em::after{content:"VS";font:400 11px/1 "Press Start 2P",monospace}.lista.tres{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))!important}}
+.item b.key,.golpe .key{display:inline-flex;font:400 13px/1 var(--px);height:24px;width:auto;white-space:nowrap;flex:none;margin:0 2px}.golpe small{line-height:1.6}

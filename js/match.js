@@ -404,6 +404,7 @@ const Match = (() => {
     function place() { const n = P.length / 2; for (const p of P) { const s = m.dir[p.team], back = -s * (p.team === m.poss ? 2 + p.k * 1.6 : 0) + (p.team === m.poss ? 0 : -s * 4.6 - s * p.k * .8); p.x = back; p.y = n === 1 ? 0 : (p.k - (n - 1) / 2) * 3; p.th = s > 0 ? 0 : Math.PI; } }
     place(); if (m.mode === 'match') { const f = P.find(p => p.team === m.poss); m.poss = 1 - m.poss; own(f, 'start'); m.safe = 1; }
     Object.assign(m, { step, poseOf, heldAt, own, loose, set, cele, shoot, release, pass, drib, steal, jump, dunk, layup, hype, contest, green, dHoop, is3, hoopX, bestMate, canOop, go, foes, mates, pickUser, finish, landing, defend, SHOT, addSync: sync, fly(b, dt) { let s = 0; for (let n = Math.max(1, Math.round(dt / H)); n > 0; n--) { const v = fly(b, H, {}); if (v) s = v; if (b.z < C.BR) { b.z = C.BR; break; } } return s; } });
+    if (cfg.mode === 'livre') pickUser();
     return m;
   }
   return { create, C, DRIB, SHOT, angd };

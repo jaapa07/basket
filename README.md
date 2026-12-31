@@ -4,6 +4,19 @@ Jogo de basquete em pixel art com mundo aberto: ande pela Vila Aro, faça amigos
 
 A praça tem um relógio parado às 16h59 há dez anos, um minuto antes da hora de jogar. Faça amigos, vença as turmas e traga de volta as peças do relógio.
 
+Depois vem a Liga: vinte times, você começa em último e sobe até o 1º lugar com os amigos que fizer. O ônibus do Juca leva a cinco cidades, cada uma com quadra e física próprias. Há copa, Rei da Quadra, concurso de enterradas, missões e temporadas sem fim.
+
+## Comandos
+
+| | Teclado | Celular |
+| --- | --- | --- |
+| Andar | Setas ou WASD | Direcional |
+| Arremessar, pular, conversar | J (segure e solte no verde) | A |
+| Passar, roubar | K | B |
+| Driblar, trocar de jogador | L | C |
+| Correr, enterrar | Shift (com J perto do aro) | Empurre o direcional até o fim |
+| Ativar o Basket Time | E | Botão que aparece com a barra cheia |
+
 ## Rodar
 
 É um site estático, sem instalação. Na pasta do projeto:
@@ -20,5 +33,7 @@ Depois abra `http://localhost:8000`.
 - `js/moves.js` e `js/rig.js`: todos os movimentos e o corpo dos personagens, pintado pixel a pixel.
 - `js/court.js` e `js/world.js`: desenho da quadra e da vila.
 - `js/data.js`: personagens, turmas, golpes, itens e falas.
+- `js/towns.js` e `js/liga.js`: as cinco cidades, os vinte times, o ranking e os eventos.
+- `js/story.js`: a história, o treino e as cenas.
 - `tools/build_assets.py`: gera as imagens de `assets/`.
 - `tests/`: simulações de partidas (`node tests/sim.js`, `node tests/human.js`).
