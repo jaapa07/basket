@@ -13,7 +13,7 @@ const Art = (() => {
   async function load(progress) {
     let n = 0; const step = p => p.then(v => { progress(++n / 2); return v; });
     [atlas, heads] = await Promise.all([step(image('assets/atlas.png')), step(image('assets/heads.png'))]);
-    Rig.init(heads); drawOwn();
+    Rig.init(heads); drawOwn(); if (typeof Towns !== 'undefined') Towns.people();
   }
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const size = k => own[k] ? [own[k].width, own[k].height] : [SPR.at[k][2], SPR.at[k][3]];
@@ -75,6 +75,6 @@ const Art = (() => {
   // ---- data URLs used by the interface ----
   const urls = {};
   function icon(k) { if (!urls[k]) { const [w, h] = size(k), c = cv(w, h); spr(c.getContext('2d'), k, w / 2, h); urls[k] = c.toDataURL(); } return urls[k]; }
-  function face(id, view = 'f') { const k = view + ':' + id; if (!urls[k]) { const h = SPR.heads[id], a = h[view], n = Math.round(56 * h.u), c = cv(n, n); c.getContext('2d').drawImage(heads, a[0], a[1], a[2], a[3], Math.round(n / 2 - a[4]), Math.round(n - a[5] - 1), a[2], a[3]); urls[k] = c.toDataURL(); } return urls[k]; }
+  function face(id, view = 'f') { const k = view + ':' + id; if (!urls[k]) { const V = Rig.headPic(id, view), h = V ? { u: V[2] } : SPR.heads[id], a = V ? [0, 0, ...V[1].slice(2)] : h[view], n = Math.round(56 * h.u), c = cv(n, n); c.getContext('2d').drawImage(V ? V[0] : heads, a[0], a[1], a[2], a[3], Math.round(n / 2 - a[4]), Math.round(n - a[5] - 1), a[2], a[3]); urls[k] = c.toDataURL(); } return urls[k]; }
   return { load, spr, size, ball, shadow, icon, face, own, cv, text, get atlas() { return atlas; } };
 })();

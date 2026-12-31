@@ -15,6 +15,15 @@ const Rig = (() => {
     for (const id in SPR.heads) { const h = SPR.heads[id], o = heads[id] = { u: h.u, skin: h.skin }; for (const k of 'fbs') { const [x, y, w, hh, ax, ay] = h[k]; o[k] = { w, h: hh, ax, ay, px: new Uint32Array(g.getImageData(x, y, w, hh).data.buffer.slice(0)) }; } }
     small = Art.cv(W, H); sg = small.getContext('2d', { willReadFrequently: true }); I = sg.createImageData(W, H); P32 = new Uint32Array(I.data.buffer);
   }
+  // A new person from an existing head: o.dye = [hue, saturation, light] for hair and hat, o.turn = hue shift, o.skin = colour
+  function variant(id, base, o) {
+    const B = heads[base], q = SPR.heads[base], H2 = heads[id] = { u: B.u, skin: o.skin || B.skin }, s0 = rgb(B.skin), s1 = rgb(o.skin || B.skin), R = s1.map((v, i) => v / s0[i]);
+    for (const k of 'fbs') { const h = B[k], px = new Uint32Array(h.px); for (let i = 0; i < px.length; i++) { const c = px[i], A = c >>> 24; if (A < 90) continue; let r = c & 255, g = c >> 8 & 255, b = c >> 16 & 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 510, sat = mx ? d / mx : 0; let h1 = d ? mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4 : 0; h1 *= 60;
+      const skin = h1 > 8 && h1 < 44 && sat > .16 && sat < .74 && l > .26; if (skin) { if (o.skin) { r *= R[0]; g *= R[1]; b *= R[2]; } } else if (mx > 46 && !(sat < .12 && l > .9)) { let S = l > .98 ? 0 : d / 255 / (1 - Math.abs(2 * l - 1) || 1), L = l, hh = h1; if (o.dye) { hh = o.dye[0]; S = o.dye[1]; L = clamp(.5 + (l - .5) * .9 + (o.dye[2] || 0), .05, .95); } else hh = (h1 + (o.turn || 0) + 360) % 360; const C = (1 - Math.abs(2 * L - 1)) * clamp(S, 0, 1), X = C * (1 - Math.abs(hh / 60 % 2 - 1)), m = L - C / 2, f = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][Math.floor(hh / 60) % 6]; r = (f[0] + m) * 255; g = (f[1] + m) * 255; b = (f[2] + m) * 255; }
+      px[i] = (A << 24 | clamp(b, 0, 255) << 16 | clamp(g, 0, 255) << 8 | clamp(r, 0, 255)) >>> 0; } H2[k] = { ...h, px }; }
+    H2.box = q; H2.pic = k => { const h = H2[k], c = Art.cv(h.w, h.h), g = c.getContext('2d'), I2 = g.createImageData(h.w, h.h); new Uint32Array(I2.data.buffer).set(h.px); g.putImageData(I2, 0, 0); return c; };
+  }
+  const headPic = (id, k) => heads[id] && heads[id].pic ? [heads[id].pic(k), heads[id].box[k], heads[id].u] : null;
   // ---------- painting ----------
   function grow(ax, ay, bx, by) { if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by; }
   // Union of tapered capsules with one outline around it. seg: [ax, ay, ra, bx, by, rb, tones, hem tones, where the hem starts]
@@ -54,7 +63,7 @@ const Rig = (() => {
   // ---------- looks (clothes) ----------
   // top: tank | tee | long | coat | dress; bottom: shorts | pants | skirt
   function look(o) {
-    const h = heads[o.id], z = { id: o.id, top: 'tee', c1: '#ffffff', c2: '#c9d6e6', bottom: 'shorts', b1: '#2a3a6a', b2: '#1a2448', sock: '#ffffff', s1: '#f4f4f4', s2: '#e2453c', num: null, band: null, sleeve: null, tall: 1, wide: 1, ...o };
+    const h = heads[o.id], z = { id: o.id, top: 'tee', c1: '#ffffff', c2: '#c9d6e6', bottom: 'shorts', b1: '#2a3a6a', b2: '#1a2448', sock: '#ffffff', s1: '#f4f4f4', s2: '#e2453c', num: null, band: null, sleeve: null, tall: 1, wide: 1, ...o }; z.tall = z.tall || 1; z.wide = z.wide || 1;
     const T = {}; for (const k of ['c1', 'c2', 'b1', 'b2', 'sock', 's1', 's2']) T[k] = tone(z[k]); T.skin = tone(z.skin || h.skin); T.band = z.band && tone(z.band); T.sleeve = z.sleeve && tone(z.sleeve); T.numc = tone(z.numc || z.c2); z.T = T; z.u = h.u; z.key = JSON.stringify(o); return z;
   }
   const norm = v => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -132,5 +141,5 @@ const Rig = (() => {
     c = { c: q, ox: x0 - CX, oy: y0 - CY, u: L.u }; if (cache.size > 900) cache.delete(cache.keys().next().value); cache.set(k, c); return c;
   }
   const drawFrame = (g, f, x, y, H1) => { const k = H1 / 100 / f.u; g.drawImage(f.c, x + f.ox * k, y + f.oy * k, f.c.width * k, f.c.height * k); };
-  return { init, look, draw, at, frame, drawFrame, get cacheSize() { return cache.size; } };
+  return { init, variant, headPic, look, draw, at, frame, drawFrame, get cacheSize() { return cache.size; } };
 })();
