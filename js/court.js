@@ -95,7 +95,7 @@ const Court = (() => {
 
   // ---------- view and camera ----------
   function setup(theme, W, H, dpr, opt = {}) {
-    T = THEMES[theme] || THEMES.praca; const tall = H > W * 1.05, S = Math.min(W / (tall ? 9.6 : 11), H / (tall ? 15 : 10.5)); V = { W, H, dpr, S, tall, base: tall ? H * (opt.pad ? .56 : .66) : H * (opt.pad ? .88 : .9), cam: V && V.keep ? V.cam : 0, zoom: 1, sh: [0, 0], theme, q: Math.max(1, Math.round(S / 40)) };
+    T = THEMES[theme] || THEMES.praca; const tall = H > W * 1.05, S = Math.min(W / (tall ? 8.1 : 11), H / (tall ? 14 : 10.5)); V = { W, H, dpr, S, tall, base: tall ? H * (opt.pad ? .635 : .68) : H * (opt.pad ? .88 : .9), cam: V && V.keep ? V.cam : 0, zoom: 1, sh: [0, 0], theme, q: Math.max(1, Math.round(S / 40)) };
     const key = [theme, W, H, V.base | 0].join(); if (key !== built) { built = key; floor = makeFloor(T); low = Art.cv(Math.ceil(W / V.q), Math.ceil(H / V.q)); lg = low.getContext('2d'); V.uf = S / V.q * D / (D + C.HW + 9.2); mid = makeScenery(T, V.uf); V.hy = (V.base + HI * (sc(-9.2) - S)) / V.q; far = makeFar(T, low.width * 1.25 | 0, Math.max(40, Math.ceil(V.hy + 6))); } else { V.uf = S / V.q * D / (D + C.HW + 9.2); V.hy = (V.base + HI * (sc(-9.2) - S)) / V.q; }
     parts.length = texts.length = 0; excite = 0; return V;
   }

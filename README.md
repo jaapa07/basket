@@ -6,6 +6,10 @@ A praça tem um relógio parado às 16h59 há dez anos, um minuto antes da hora 
 
 Depois vem a Liga: vinte times, você começa em último e sobe até o 1º lugar com os amigos que fizer. O ônibus do Juca leva a cinco cidades, cada uma com quadra e física próprias. Há copa, Rei da Quadra, concurso de enterradas, missões e temporadas sem fim.
 
+A segunda parte da história passa por todas as cidades: são oito arcos e mais de noventa etapas, atrás dos cartões-postais da camisa 17. O roteiro está em `js/roteiro.js`, em texto simples, e `node tests/roteiro.js` confere as falas e estima a duração.
+
+Para voltar sempre: o Jogo do dia muda a cada data, e as 30 conquistas dão moedas e bolas novas.
+
 ## Comandos
 
 | | Teclado | Celular |
@@ -34,6 +38,8 @@ Depois abra `http://localhost:8000`.
 - `js/court.js` e `js/world.js`: desenho da quadra e da vila.
 - `js/data.js`: personagens, turmas, golpes, itens e falas.
 - `js/towns.js` e `js/liga.js`: as cinco cidades, os vinte times, o ranking e os eventos.
+- `js/roteiro.js` e `js/saga.js`: o texto e o motor da segunda parte da história.
+- `js/extra.js`: Jogo do dia, conquistas e bolas.
 - `js/story.js`: a história, o treino e as cenas.
 - `tools/build_assets.py`: gera as imagens de `assets/`.
 - `tests/`: simulações de partidas (`node tests/sim.js`, `node tests/human.js`).

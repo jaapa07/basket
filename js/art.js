@@ -25,14 +25,18 @@ const Art = (() => {
   }
   // ---- the ball: 8 rotation frames drawn pixel by pixel ----
   const B = 22, balls = [];
+  let tint = null; const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), memo = {};
+  function skin(b) { if (tint === b) return; tint = b; balls.length = 0; makeBalls(); }
+  function ballOf(b) { if (!memo[b[0]]) { const was = tint, keep = balls.slice(); tint = b; balls.length = 0; makeBalls(); memo[b[0]] = balls[0]; tint = was; balls.length = 0; balls.push(...keep); } return memo[b[0]]; }
   function makeBalls() {
+    const K = tint ? tint.slice(1, 5).map(hex) : [[255, 176, 92], [240, 126, 38], [200, 88, 24], [96, 38, 12]];
     for (let f = 0; f < 8; f++) {
       const c = cv(B, B), g = c.getContext('2d'), I = g.createImageData(B, B), r = B / 2 - 1.2, a = f / 8 * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
       for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
         const px = x + .5 - B / 2, py = y + .5 - B / 2, d = hyp(px, py), i = (y * B + x) * 4; if (d > r + 1) continue;
         let col; if (d > r) col = [42, 20, 10];
         else { const u = px * ca + py * sa, v = -px * sa + py * ca, seam = Math.abs(u) < .75 || Math.abs(v) < .75 || Math.abs(hyp(u - r * 1.25, v) - r * .85) < .7 || Math.abs(hyp(u + r * 1.25, v) - r * .85) < .7, l = -(px * .5 + py * .75) / r;
-          col = seam ? [96, 38, 12] : l > .5 ? [255, 176, 92] : l > -.25 ? [240, 126, 38] : [200, 88, 24]; }
+          col = seam ? K[3] : l > .5 ? K[0] : l > -.25 ? K[1] : K[2]; }
         I.data[i] = col[0]; I.data[i + 1] = col[1]; I.data[i + 2] = col[2]; I.data[i + 3] = 255;
       }
       g.putImageData(I, 0, 0); balls.push(c);
@@ -76,5 +80,5 @@ const Art = (() => {
   const urls = {};
   function icon(k) { if (!urls[k]) { const [w, h] = size(k), c = cv(w, h); spr(c.getContext('2d'), k, w / 2, h); urls[k] = c.toDataURL(); } return urls[k]; }
   function face(id, view = 'f') { const k = view + ':' + id; if (!urls[k]) { const V = Rig.headPic(id, view), h = V ? { u: V[2] } : SPR.heads[id], a = V ? [0, 0, ...V[1].slice(2)] : h[view], n = Math.round(56 * h.u), c = cv(n, n); c.getContext('2d').drawImage(V ? V[0] : heads, a[0], a[1], a[2], a[3], Math.round(n / 2 - a[4]), Math.round(n - a[5] - 1), a[2], a[3]); urls[k] = c.toDataURL(); } return urls[k]; }
-  return { load, spr, size, ball, shadow, icon, face, own, cv, text, get atlas() { return atlas; } };
+  return { skin, ballOf, load, spr, size, ball, shadow, icon, face, own, cv, text, get atlas() { return atlas; } };
 })();

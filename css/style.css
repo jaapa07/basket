@@ -99,3 +99,9 @@ body[data-dev=touch] #dica { display: none; } body[data-dev=touch] #acao { botto
 .lin span{white-space:nowrap}.lin small{overflow:hidden;text-overflow:ellipsis}.abas button{flex:none}.item .hh{flex:none;min-width:80px}.lista.tres .hh{min-width:72px;font-size:12px}
 @media(max-width:900px){.lin em{font-size:0;padding:0;width:30px;height:30px;display:grid;place-items:center}.lin em::after{content:"VS";font:400 11px/1 "Press Start 2P",monospace}.lista.tres{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))!important}}
 .item b.key,.golpe .key{display:inline-flex;font:400 13px/1 var(--px);height:24px;width:auto;white-space:nowrap;flex:none;margin:0 2px}.golpe small{line-height:1.6}
+.bolas{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px}.bolas .item{min-height:62px;padding:7px 10px}.bolas .item img{width:44px;height:44px;image-rendering:pixelated}.bolas .nao img{filter:brightness(0) opacity(.6)}
+.tro{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.tro .sim{border-color:var(--gold);background:linear-gradient(#2a3a94,#16206a)}
+.dia{display:flex;justify-content:center;gap:14px;margin-bottom:14px}.dia img{width:76px;height:76px;object-fit:contain;image-rendering:pixelated;background:#0a1038;border:3px solid #3a55b8;border-radius:8px}
+.estr{display:grid;gap:8px}.estr>div{display:flex;align-items:center;gap:12px;background:#0c1546;border:2px solid #2c3f9a;border-radius:7px;padding:9px 12px;font-size:19px}.estr i{width:26px;height:26px;flex:none;background:#33407c;clip-path:polygon(50% 0,63% 34%,100% 36%,71% 59%,81% 96%,50% 75%,19% 96%,29% 59%,0 36%,37% 34%)}.estr .sim i{background:var(--gold)}
+.panel.menu,.menu{width:min(100%,1040px)}.abas{gap:5px}.abas button{padding:4px 8px;gap:6px}
+@media(max-width:760px){.bolas{grid-template-columns:1fr 1fr}.bolas .item{gap:7px;padding:6px;font-size:16px}.bolas .item b{font-size:17px}.bolas .item small{font-size:14px}.bolas .item img{width:34px;height:34px}}
