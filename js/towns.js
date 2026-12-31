@@ -117,5 +117,5 @@ const Towns = (() => {
     live(g, V, t, pr) { const k = t % 9; if (k < 1.1) { const p = pr(12 - k * 26, -T, 9 - k * 3), s = p[2] * .08; for (let i = 0; i < 9; i++) { g.globalAlpha = 1 - i / 9; g.fillStyle = '#fff'; g.fillRect(p[0] + i * s * 2.4, p[1] - i * s * .5, s * 2.4, s); } g.globalAlpha = 1; } } };
   // what each court does to the game
   const RULES = { vale: { grav: .74, reach: .35 }, arraial: { drain: 1.5, rest: .7, speed: .98 }, parque: { pads: [6.3, 0], rest: .8 }, neon: { speed: 1.09, rest: .84, grip: 1.15 }, lua: { grav: .42, reach: 1.3, rest: .86 }, praia: CREWS.mare.court, neve: CREWS.geada.court }, RTXT = { vale: 'Ar leve: todo mundo pula mais alto.', arraial: 'Sol de meio-dia: o fôlego acaba depressa.', parque: 'Molas no garrafão: pise nelas e voe.', neon: 'Cidade acelerada: tudo anda mais rápido.', lua: 'Quase sem gravidade: enterre de muito longe.', praia: 'Areia: a bola quica pouco.', neve: 'Gelo: freie antes.' };
-  return { people, RULES, RTXT, IDS: ['vale', 'arraial', 'parque', 'neon', 'lua'], NEW };
+  return { P, people, RULES, RTXT, IDS: ['vale', 'arraial', 'parque', 'neon', 'lua'], NEW };
 })();
