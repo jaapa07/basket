@@ -23,6 +23,7 @@ const Snd = (() => {
     if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { ac = new C(); } catch (e) { return; } const comp = ac.createDynamicsCompressor(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; out = ac.createGain(); mus = ac.createGain(); sfx = ac.createGain(); mus.connect(lp); lp.connect(out); sfx.connect(out); out.connect(comp); comp.connect(ac.destination); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; vol(); setInterval(tick, 60); }
     if (ac.state !== 'running') ac.resume().catch(() => {});
   }
+  for (const n of ['pointerup', 'touchend', 'click']) addEventListener(n, () => ac && init(), true); document.addEventListener('visibilitychange', () => { if (!document.hidden && ac) init(); }); // back from the background the phone leaves the sound suspended, and iOS only trusts the end of a touch
   const vol = () => { if (!ac) return; out.gain.value = level === 'nada' ? 0 : .62; mus.gain.value = level === 'tudo' ? .55 : 0; };
   function tick() {
     if (!on() || !track || document.hidden || level !== 'tudo') return; const S = T[track], sp = 60 / S.bpm / 4; if (next < ac.currentTime) next = ac.currentTime + .04;
