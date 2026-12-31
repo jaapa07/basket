@@ -77,7 +77,7 @@ const CREWS = {
   brasa: { n: 'Pé de Brasa', ids: ['gael', 'pipo', 'duda'], size: 3, c1: '#7a1f24', c2: '#ffb23c', theme: 'bosque', skill: .48, v: 5.6, to: 15, time: 150, coins: 80, xp: 140, gear: 2 },
   geada: { n: 'Geada', ids: ['bruma', 'neblina', 'fogareu'], size: 3, c1: '#e8f4ff', c2: '#3f7ac0', num: '#3f7ac0', theme: 'neve', skill: .58, v: 6.4, to: 17, time: 160, coins: 100, xp: 170, gear: 3, court: { grip: .3, rest: .78 } },
   realeza: { n: 'Realeza', ids: ['otavio', 'cinza', 'bia'], size: 3, c1: '#4a22a0', c2: '#ffd23f', theme: 'arena', skill: .7, v: 7.4, to: 21, time: 180, coins: 200, xp: 260 },
-  ponteiros: { n: 'Os Ponteiros', ids: ['lurdes', 'monge', 'tome'], size: 3, c1: '#ffffff', c2: '#d8302f', num: '#d8302f', theme: 'cinco', skill: .66, v: 7.4, to: 21, time: 180, coins: 250, xp: 300 }
+  ponteiros: { n: 'Os Ponteiros', ids: ['lurdes', 'monge', 'tome'], size: 3, c1: '#ffffff', c2: '#d8302f', num: '#d8302f', theme: 'cinco', skill: .74, v: 7.8, to: 21, time: 180, coins: 250, xp: 300 }
 };
 const CVAR = { bento: { spd: 1 }, flor: { sht: 1 }, caio: { def: 1 }, kai: { dnk: 2, spd: 1 }, sora: { sht: 2 }, toni: { def: 1, spd: -1 }, gael: { dnk: 2 }, pipo: { spd: 2 }, duda: { sht: 2, dnk: -1 }, bruma: { def: 2 }, neblina: { sht: 2 }, fogareu: { spd: 1 }, otavio: { sht: 1, dnk: 1 }, cinza: { dnk: 1, def: 1 }, bia: { sht: 1, spd: 1 }, lurdes: { sht: 2, dnk: -3, spd: 1 }, monge: { def: 2, dnk: 1, spd: -1 }, tome: { sht: 1, spd: -1 } };
 const ORDER = ['esquina', 'mare', 'brasa', 'geada', 'realeza'];

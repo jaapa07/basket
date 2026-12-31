@@ -262,7 +262,7 @@ iago: Um jogo de despedida, então. Com luz total. Sem piscar.
 --
 iago: Pode descer, amigão. Você jogou muito.
 
-@jogo quinca | A partida da sobremesa | ids=rita,zefa,caju; n=Mesa Posta; v=6.8; sk=.52; c1=#e2478a; c2=#ffe23a; ate=15; seg=150; deve=4; drain=1.7; extra=m3:3; regra=Eles começam com 4 pontos: foi o couvert. Extra: 3 bolas de três com o time.
+@jogo quinca | A partida da sobremesa | ids=rita,zefa,caju; n=Mesa Posta; v=6.8; sk=.4; c1=#e2478a; c2=#ffe23a; ate=15; seg=150; deve=4; drain=1.7; extra=m3:3; regra=Eles começam com 4 pontos: foi o couvert. Extra: 3 bolas de três com o time.
 quinca: Agora a sobremesa. O pudim está pronto. Quem perder lava a louça de dez anos.
 rita: São onze mil pratos. A gente contou. Por isso a gente vai jogar SÉRIO.
 caju: E a gente começa com quatro pontos. É o couvert. Está no cardápio.
