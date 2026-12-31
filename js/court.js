@@ -20,7 +20,7 @@ const Court = (() => {
     flor: ['..oo.oo..', '.ooo.ooo.', '.ooooooo.', 'ooo.o.ooo', '.oooooooo', '.ooooooo.', '.ooo.ooo.', '..oo.oo..'], floco: ['....o....', '.o..o..o.', '..o.o.o..', '...ooo...', 'ooooooooo', '...ooo...', '..o.o.o..', '.o..o..o.', '....o....'],
     punho: ['.ooooo..', 'oooooooo', 'o.o.o.oo', 'oooooooo', 'oooooooo', '.oooooo.', '..oooo..', '..oooo..'], coroa: ['o...o...o', 'oo.ooo.oo', 'ooooooooo', 'ooooooooo', 'oo.ooo.oo', 'ooooooooo']
   };
-  const PX = 22, TX = 34, TY = 20;                       // flat floor picture: pixels per metre, metres covered
+  const PX = 22, TX = 46, TY = 20;                       // flat floor picture: pixels per metre, metres covered
   let T = null, floor = null, mid = null, far = null, low = null, lg = null, built = '';
   const parts = [], texts = []; let V = null, tm = 0, excite = 0;
 
@@ -95,14 +95,14 @@ const Court = (() => {
 
   // ---------- view and camera ----------
   function setup(theme, W, H, dpr, opt = {}) {
-    T = THEMES[theme] || THEMES.praca; const tall = H > W * 1.05, S = Math.min(W / (tall ? 8.1 : 11), H / (tall ? 14 : 10.5)); V = { W, H, dpr, S, tall, base: tall ? H * (opt.pad ? .635 : .68) : H * (opt.pad ? .88 : .9), cam: V && V.keep ? V.cam : 0, zoom: 1, sh: [0, 0], theme, q: Math.max(1, Math.round(S / 40)) };
+    T = THEMES[theme] || THEMES.praca; const tall = H > W * 1.05, S = Math.min(W / (tall ? 8.1 : 11), H / (tall ? 14 : 10.5)); V = { W, H, dpr, S, tall, pad: opt.pad, base: tall ? H * (opt.pad ? .635 : .68) : H * (opt.pad ? .88 : .9), cam: V && V.keep ? V.cam : 0, zoom: 1, sh: [0, 0], theme, q: Math.max(1, Math.round(S / 40)) };
     const key = [theme, W, H, V.base | 0].join(); if (key !== built) { built = key; floor = makeFloor(T); low = Art.cv(Math.ceil(W / V.q), Math.ceil(H / V.q)); lg = low.getContext('2d'); V.uf = S / V.q * D / (D + C.HW + 9.2); mid = makeScenery(T, V.uf); V.hy = (V.base + HI * (sc(-9.2) - S)) / V.q; far = makeFar(T, low.width * 1.25 | 0, Math.max(40, Math.ceil(V.hy + 6))); } else { V.uf = S / V.q * D / (D + C.HW + 9.2); V.hy = (V.base + HI * (sc(-9.2) - S)) / V.q; }
     parts.length = texts.length = 0; excite = 0; return V;
   }
   const sc = y => V.S * V.zoom * D / (D + C.HW - y);
   function pr(x, y, z = 0) { const s = sc(y), S = V.S * V.zoom; return [V.W / 2 + (x - V.cam) * s + V.sh[0], V.base + HI * (s - S) - z * s + (V.zoom - 1) * V.H * .22 + V.sh[1], s]; }
-  function camera(m, dt, snap) {
-    const B = m.ball, u = m.user, half = V.W / 2 / V.S, lead = m.phase === 'live' ? m.dir[m.poss] * (V.tall ? 1.7 : 1) : 0, max = Math.max(0, C.HL + 1.6 - half); let x = B.x * .74 + (u ? u.x : B.x) * .26 + lead; if (m.camX != null) x = m.camX; x = clamp(x, -max, max); V.cam = snap ? x : V.cam + (x - V.cam) * (1 - Math.exp(-dt * 3.4)); const zt = m.zoom || (m.slowT > 0 ? 1.1 : 1); V.zoom += (zt - V.zoom) * (1 - Math.exp(-dt * 6));
+  function camera(m, dt, snap) { // on a phone it slides so that the thumbs do not hide a player in the near corners
+    const B = m.ball, u = m.user, half = V.W / 2 / V.S, lead = m.phase === 'live' ? m.dir[m.poss] * (V.tall ? 1.7 : 1) : 0, max = Math.max(0, C.HL + 1.6 - half); let x = B.x * .74 + (u ? u.x : B.x) * .26 + lead; if (m.camX != null) x = m.camX; x = clamp(x, -max, max); if (V.pad && !V.tall && u) x += clamp((u.x - 2) / 5, 0, 1) * clamp((u.y + 1.5) / 3, 0, 1) * 4 - clamp((-u.x - 5) / 3, 0, 1) * clamp((u.y + .5) / 3, 0, 1) * 2; V.cam = snap ? x : V.cam + (x - V.cam) * (1 - Math.exp(-dt * 3.4)); const zt = m.zoom || (m.slowT > 0 ? 1.1 : 1); V.zoom += (zt - V.zoom) * (1 - Math.exp(-dt * 6));
     const k = V.calm ? 0 : m.shake * V.S * .09; V.sh = [k ? rnd(-k, k) : 0, k ? rnd(-k, k) : 0];
   }
 

@@ -115,3 +115,61 @@ body[data-dev=touch] #dica { display: none; } body[data-dev=touch] #acao { botto
 @media(max-height:560px) and (min-width:560px){#passo{left:calc(10px + env(safe-area-inset-left));right:calc(74px + env(safe-area-inset-right));top:8px;transform:none;width:auto;max-width:none;padding:4px 10px;min-height:56px;display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;text-align:left}#passo h3{font-size:10px;margin:0;grid-area:1/1}#passo .pts{grid-area:2/1;margin:0;gap:5px;justify-content:start}#passo .pts i{width:15px;height:15px;border-width:2px}#passo p{grid-area:1/2/span 2;font-size:16px;line-height:1.25;margin:0}#passo .pular{grid-area:1/3/span 2;margin:0;font-size:15px;padding:4px 10px}}
 @media(max-width:559px){#passo{padding:8px 12px;top:68px}#passo p{font-size:17px;line-height:1.3}#passo .pts{margin-top:4px}#passo .pts i{width:18px;height:18px}#passo .pular{margin-top:6px;font-size:15px}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}*{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}canvas,#zonad *,.bt,.bt *,#fala,#fala *,#passo,#passo *{touch-action:none}
+
+/* ---------- phones: notch, thumbs and small screens ---------- */
+#hud,#jogo{inset:var(--st) var(--sr) var(--sb) var(--sl)}#toque{inset:var(--st) var(--sr) max(0px,calc(var(--sb) - 12px)) var(--sl)}#zonad{left:calc(-1*var(--sl));bottom:calc(-1*max(0px,var(--sb) - 12px));width:calc(50% + var(--sl))}#base{left:calc(92px + var(--sl))}
+#ui>*{z-index:2}#ui>#hud,#ui>#jogo,#ui>#toque,#ui>#zona{z-index:auto}#btime{z-index:1}
+.ocup #toque,.ocup #acao{opacity:0}
+#avisos{top:calc(78px + var(--st));pointer-events:none}#avisos.baixo{top:auto;bottom:calc(20px + var(--sb))}
+#fala{width:min(calc(100% - 28px - var(--sl) - var(--sr)),860px)}#fala,body[data-dev=touch] #fala{bottom:calc(14px + var(--sb))}
+#opc.rola{overflow:auto;touch-action:pan-y;padding:4px 4px 10px;right:0}#opc.rola *{touch-action:pan-y}
+#titulo,#cartao,#premio{padding:calc(18px + var(--st)) calc(18px + var(--sr)) calc(18px + var(--sb)) calc(18px + var(--sl))}.vs.c h2{left:calc(18px + var(--sl))}.vs.b h2{right:calc(18px + var(--sr));text-align:right}
+#contagem{font-size:clamp(26px,6.6vw,64px)}
+.pe,.nome{position:sticky;bottom:0;z-index:1;background:linear-gradient(#0f1a5800,#0f1a58 12px);padding-block:14px 12px}
+.pausan{display:flex;flex-direction:column;gap:18px;padding:22px}
+.mais{height:40px}.atr{row-gap:5px}#mapa .eu{pointer-events:none}#mapa button::after{content:"";position:absolute;inset:-7px}
+.item .hh{flex:0 0 92px;min-width:0;font-size:12px;line-height:1.5}.item>span{min-width:0}.item>b.key{font-size:11px}
+.chave{min-height:0;flex:0 1 auto;touch-action:pan-x pan-y;pointer-events:auto}.chave .col{flex-basis:150px;min-width:0}.tm span{flex:1;min-width:0}
+.escada{flex:none}.escada .lin{min-height:0;padding-block:1px}.escada .lin img{height:100%;max-height:36px}
+.lado b{font-size:17px}
+@media(max-width:1000px){.abas button span{display:none}.abas button.sel span{display:inline}.abas button{min-width:44px;justify-content:center}}
+@media(max-width:559px){
+  #hora{right:10px;max-width:none;flex-wrap:wrap}#hora .rel{height:44px;border-radius:8px}#meta{flex:0 1 auto;max-width:100%;margin-top:9px;min-height:44px;border-left:3px solid var(--edge);border-radius:8px}#meta::before{content:none}#hora::after{content:"";order:1;flex:0 0 100%}#meta{order:2}#avisos{top:calc(146px + var(--st))}
+  .abas{flex-wrap:wrap}.lado b{font-size:13px;line-height:1.1;white-space:normal;overflow-wrap:anywhere;padding:0 4px!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lado.e b{padding-left:16px!important}.lado.d b{padding-right:16px!important}.lado i{font-size:15px;min-width:36px}#crono{min-width:60px}
+  .compasso #radio{top:calc(206px + var(--st))}#opc{bottom:calc(100% + 26px)}
+  .fim{padding:12px 8px 0}.fim th{font-size:12px}.fim td,.fim th{padding:3px 2px}.fim td:first-child{font-size:15px;line-height:1.1;max-width:112px;overflow-wrap:anywhere}.fim td img{height:22px;margin-right:3px}
+  .vs h2{max-width:calc(100% - 36px)}.vs.b h2{top:34px}
+}
+@media(max-height:560px) and (min-width:560px){
+  .cab{padding:7px 12px}.tela{padding:calc(9px + var(--st)) calc(10px + var(--sr)) calc(9px + var(--sb)) calc(10px + var(--sl))}
+  #ba{right:12px;bottom:22px}#bb{right:112px;bottom:14px}#bc{right:92px;bottom:102px}#base{top:calc(100% - 92px)}
+  body[data-dev=touch] #acao{left:calc(50% - 20px);bottom:16px;max-width:calc(100% - 352px);font-size:17px;padding:5px 12px;white-space:normal;line-height:1.15;text-align:center}
+  body[data-dev=touch] #btime{right:196px;bottom:16px}
+  #avisos{top:calc(70px + var(--st));gap:8px;width:min(calc(100% - 40px),640px)}.aviso{font-size:16px;padding:4px 12px;line-height:1.2}.aviso img{height:24px}
+  #radio{top:calc(72px + var(--st));font-size:16px;padding:2px 12px 2px 5px;max-width:min(calc(100% - 190px),600px);width:max-content}#radio img{height:32px}.compasso #radio{top:calc(84px + var(--st))}
+  #opc{gap:10px;bottom:calc(100% + 14px);max-width:min(100%,600px)}#opc .btn{font-size:17px;min-height:42px;padding:4px 14px}#fala p{font-size:18px;line-height:1.25;padding-top:6px}
+  #premio{gap:6px;padding-block:10px}#premio h2{font-size:19px}#premio h3{font-size:14px}#premio p{font-size:18px;line-height:1.25;max-width:36em}#premio .fig{width:auto;height:min(38vh,180px)}#premio .ico{height:min(20vh,84px)}
+  .vs h2{max-width:26vw;font-size:clamp(12px,2.2vw,20px)}
+  .fim{padding:8px 14px 0;gap:6px}.fim h2{font-size:18px}.fim .pl{font-size:22px}.fim table{font-size:17px;line-height:1.1}.fim td,.fim th{padding:2px 8px}.fim td img{height:26px}.fim .ganho{font-size:17px;gap:4px 16px}.fim .ganho img{height:20px}
+  .herois{padding:10px 12px 4px;gap:10px}.heroi{padding:4px 6px 6px;gap:0}.nome{padding:10px 12px 9px;align-items:center}.nome label{flex-direction:row;align-items:center;gap:10px}
+  .pausan{display:grid;grid-template-columns:1fr 1fr;padding:18px 16px 20px}.pausan .btn{padding-inline:8px}
+  .chave{padding:8px 14px}.tm{min-height:0;padding:0 7px;font-size:15px}.tm img{width:22px;height:22px}.escada{margin:8px 16px}
+  .poder{padding:8px!important;gap:6px}.poder img{height:34px}.lista.tres{grid-template-columns:repeat(3,1fr)!important}.ficha{padding:9px}.ficha canvas{width:120px}
+  #notas{top:calc(74px + var(--st));padding:7px 14px;white-space:nowrap}#notas h3{font-size:12px;margin-bottom:5px}#notas img{width:38px;height:38px}#notas b{font-size:15px;padding:5px}
+}
+.scroll{scroll-padding-bottom:66px}
+.corpo>.pe{bottom:-16px;padding-bottom:16px}
+@media(max-width:700px){.corpo>.pe{bottom:-12px}}
+@media(max-height:560px) and (min-width:560px){#opc{bottom:calc(100% + 20px)}}
+@media(max-height:350px) and (min-width:560px){.heroi span{font-size:14px;line-height:1.1}.heroi canvas{max-width:66px}}
+.scroll:has(>.pe),.scroll:has(>.nome){scroll-padding-bottom:88px}.item .pr{flex:none}.tm{flex:none}
+.panel:has(>.escada){overflow:auto;touch-action:pan-y;overscroll-behavior:contain}#base:not(.on){opacity:.6}
+@media(max-width:559px){#passo .pular{position:absolute;left:0;top:-60px;margin:0}#notas{top:62%}.tm{font-size:15px}.chave .col{flex-basis:164px}}
+@media(max-height:560px) and (min-width:560px){#radio{top:calc(88px + var(--st));font-size:15px}.compasso #radio{top:calc(92px + var(--st))}body[data-dev=touch] #btime{bottom:12px;font-size:12px;padding:8px 12px}#notas{left:28%}}
+@media(max-height:560px) and (min-width:560px) and (max-width:700px){#notas{left:4px;transform:none;animation:none;padding:5px 8px;top:calc(100px + var(--st))}#notas div{gap:8px}#notas img{width:30px;height:30px}}
+.escada .lin{grid-template-rows:100%;font-size:clamp(14px,4.4vh,18px);line-height:1}.escada .lin img{height:92%;max-width:36px;width:auto}
+@media(max-width:559px){.lado b{font-size:12px;overflow-wrap:normal}.lado.e b{padding-left:14px!important}.lado.d b{padding-right:14px!important}}
+@media(max-height:560px) and (min-width:560px){.lado b{font-size:16px}}
+@media(max-height:560px) and (min-width:560px){#placar{width:min(calc(100% - 128px),610px)}}
+/* the map and the moves are canvases: dragging on them scrolls the page of the menu */
+.scroll canvas{touch-action:pan-y}
