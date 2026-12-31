@@ -16,6 +16,7 @@ const Saga = (() => {
 
   // ---------- where the story is: S.sg = { a: arc, i: step, s: 0 to meet, 1 doing, 2 to tell, g: what was found, p: places } ----------
   function st8() { const s = S(); if (!s.sg) { const L = s.lg; s.sg = { a: 0, i: 0, s: 0, g: [], p: null, old: L && (L.top > 0 || Object.keys(L.done).length) ? 1 : 0 }; } return s.sg; }
+  function mend(s) { const g = s.sg, ok = Number.isFinite; if (!g) return; if (!ok(g.a) || !ok(g.i)) { delete s.sg; return; } g.a = clamp(Math.floor(g.a), 0, ARCS.length); const A = ARCS[g.a], st = A && A.steps[g.i]; if (A && !st) { g.i = 0; g.s = 0; } if (!ok(g.s)) g.s = 0; if (!Array.isArray(g.g)) g.g = []; if (g.p && !Array.isArray(g.p)) g.p = null; if (st && g.s === 1 && ['acha', 'aros'].includes(st.k) && g.g.length >= +st.o.n) g.s = 2; } // see Game.mend
   const on = () => !!S() && !S().temp && S().ch >= 7 && !!S().flags.fim && !!ARCS[st8().a];
   const arc = () => ARCS[st8().a], cur = () => on() ? arc().steps[st8().i] : null, here = () => on() && arc().town === (S().town || null);
   const done = id => !!S() && st8().a > idx(id), free = id => st8().old || done(id);
@@ -44,13 +45,14 @@ const Saga = (() => {
   function refresh() { for (const e of World.ents.filter(e => e.saga && !e.follow)) World.remove(e.id); for (const e of moved) if (!E(e.id)) World.add(e.id, e.x, e.y, { anim: e.anim, fixed: e.fixed, wander: e.wander, th: e.th }); moved = []; Game.items = Game.items.filter(o => o.saga == null).concat(items()); cast(); }
   function took(o) { const st = cur(), g = st8(); if (!st || o.saga == null || g.g.includes(o.saga)) return; g.g.push(o.saga); Snd.play('coin'); UI.toast(`${st.o.nome}: ${g.g.length} de ${st.o.n}`, st.o.item, 2200); if (g.g.length >= +st.o.n) told(); Game.save(); }
   function bucket() { const st = here() && cur(), g = on() && st8(); if (!st || st.k !== 'aros' || g.s !== 1) return; g.g.push(1); UI.toast(`Cestas: ${g.g.length} de ${st.o.n}`, 'bola', 1500); if (g.g.length >= +st.o.n) told(); Game.save(); }
+  const beaten = st => st.k === 'time' && st8().s === 1 && st8().w != null && (S().wins[st.o.time] || 0) > st8().w; // won, but the game was closed before the end of the talk
   function told() { st8().s = 2; Snd.play('full'); }
 
   // ---------- what to do now ----------
   const place = id => { const e = E(id); return e ? { id, x: e.x, y: e.y } : { id }; };
   function goal() {
     const st = cur(); if (!st) return null; const g = st8(), A = arc(); if (!here()) { const t = A.town; if (t && !Liga.TOWN[t].open()) return Liga.hint(); return { txt: `Vá de ônibus: ${town(t)}`, ...place('juca') }; } const W = whoOf(st), n = `${g.g.length} de ${st.o.n || Object.keys(st.to).length}`;
-    if (st.k === 'time' && g.s === 1 && !Liga.can(st.o.time)) { const h = Liga.hint(); if (h) return h; } if (g.s === 2) return { txt: `Volte e fale com ${NAMES[W]}`, ...place(W) };
+    if (beaten(st)) return { txt: `Volte e fale com ${NAMES[W]}`, ...place(W) }; if (st.k === 'time' && g.s === 1 && !Liga.can(st.o.time)) { const h = Liga.hint(); if (h) return h; } if (g.s === 2) return { txt: `Volte e fale com ${NAMES[W]}`, ...place(W) };
     if (g.s === 1) { if (st.k === 'acha') { const L = Game.items.filter(o => o.saga != null).sort((a, b) => hyp(a.x - Game.hero.x, a.y - Game.hero.y) - hyp(b.x - Game.hero.x, b.y - Game.hero.y))[0]; return { txt: `${sub(st.goal)} (${n})`, ...(L && hyp(L.x - Game.hero.x, L.y - Game.hero.y) < 420 ? { x: L.x, y: L.y, spot: 1 } : {}) }; } if (st.k === 'aros') { const L = World.hoops.slice().sort((a, b) => hyp(a.x - Game.hero.x, a.y - Game.hero.y) - hyp(b.x - Game.hero.x, b.y - Game.hero.y))[0]; return { txt: `${sub(st.goal)} (${n})`, ...(L ? { x: L.x, y: L.y + 40, spot: 1 } : {}) }; } if (st.k === 'ronda') { const id = Object.keys(st.to).find(i => !g.g.includes(i)); return { txt: `${sub(st.goal)} (${n})`, ...place(id) }; } if (st.k === 'esconde') return { txt: `${sub(st.goal)} (${n})` }; }
     return { txt: sub(st.goal), ...place(W) };
   }
@@ -69,10 +71,11 @@ const Saga = (() => {
     if (!here()) return false; const st = cur(), g = st8(), W = whoOf(st);
     if (g.s === 1 && (st.k === 'ronda' || st.k === 'esconde') && st.to[id] && !g.g.includes(id)) { for (const t of st.to[id]) await UI.say(id, sub(t)); UI.hush(); g.g.push(id); Snd.play('coin'); const e = E(id), n = Object.keys(st.to).length; if (e && st.k === 'esconde') { e.anim = 'livre'; e.fixed = 0; } UI.toast(`${NAMES[id]}: ${g.g.length} de ${n}`, 'heart', 1800); if (g.g.length >= n) { told(); if (!W || W === id) await finish(); } Game.save(); return true; }
     if (id !== W) return false; if (g.s === 2) { await finish(); return true; }
-    if (g.s === 0) { await lines(st.a); g.g = []; g.p = null; if (st.k === 'fala') { await finish(); return true; } g.s = 1; Game.save(); if (['acha', 'aros', 'ronda', 'esconde'].includes(st.k)) { UI.hush(); refresh(); UI.toast(sub(st.goal), 't_quest', 3200); return true; } }
+    if (g.s === 0) { await lines(st.a); g.g = []; g.p = null; if (st.k === 'fala') { await finish(); return true; } g.s = 1; if (st.k === 'time') g.w = S().wins[st.o.time] || 0; Game.save(); if (['acha', 'aros', 'ronda', 'esconde'].includes(st.k)) { UI.hush(); refresh(); UI.toast(sub(st.goal), 't_quest', 3200); return true; } }
     else if (['acha', 'aros', 'ronda', 'esconde'].includes(st.k)) return false;
+    if (beaten(st)) { if (st.o.time === 'segundos' && !Liga.lg().top) await Liga.champion(); await finish(); return true; }
     if (st.k === 'time') { const n = () => S().wins[st.o.time] || 0, was = n(); await Liga.versus(st.o.time); if (n() > was && here() && cur() === st) await finish(); return true; }
-    const i = await ask(id, pick(['Vamos lá?', 'Tudo pronto?', 'Pode ser agora?']), ['Valendo!', 'Já volto'], 1); if (i) return true; UI.hush(); if (await play(st)) await finish(); return true;
+    const i = await ask(id, pick(['Vamos lá?', 'Tudo pronto?', 'Pode ser agora?']), ['Valendo!', 'Já volto'], 1); if (i) return true; UI.hush(); if (await play(st)) { g.s = 2; Game.save(); await finish(); } return true;
   }
   const num = (o, k, d) => o[k] == null ? d : +o[k];
   async function play(st) {
@@ -87,14 +90,14 @@ const Saga = (() => {
     if (st.k === 'maquina') { const r = await Game.arcade(); return r.made >= +o.pontos || again(`${r.made} pontos. Precisa de ${o.pontos}!`); }
     if (st.k === 'jogo' || st.k === 'duelo') {
       const ids = o.ids ? o.ids.split(',') : [W], size = num(o, 'tam', ids.length), t = S().town, R = { ...(t && !o.quadra ? Towns.RULES[t] : {}) }; if (!await Liga.ready(size, W)) return false; for (const k of ['grav', 'drain', 'speed', 'grip', 'rest', 'reach']) if (o[k] != null) R[k] = +o[k]; if (o.molas) R.pads = [6.3, 0];
-      const C = { id: `sg_${arc().id}_${st8().i}`, n: o.n || NAMES[ids[0]], ids, size, c1: o.c1 || '#6a6a86', c2: o.c2 || '#ffffff', theme: o.quadra || t || 'praca', v: num(o, 'v', 6), skill: num(o, 'sk', .5), to: num(o, 'ate', size === 1 ? 7 : 13), time: num(o, 'seg', size === 1 ? 110 : 130), coins: 40, xp: 90, court: R }; if (o.regra) await UI.card(sub(C.n), o.regra);
-      const r = await Game.match(C, { mods: { lead: o.deve ? -o.deve : num(o, 'lead', 0) } }); if (r.quit) return false; if (!r.win) return again(); if (o.extra) { const [, k, q] = o.extra.match(/([a-z0-9]+):(\d+)/), v = r.sum ? r.sum(k) : 0; if (v >= +q) { S().coins += 60; UI.toast('Desafio extra cumprido: +60 moedas', 'trophy', 3600); } else UI.toast('Desafio extra: ficou para a revanche', 't_quest', 2600); } return true;
+      const C = { id: `sg_${arc().id}_${st8().i}`, n: o.n || NAMES[ids[0]], ids, size, c1: o.c1 || '#6a6a86', c2: o.c2 || '#ffffff', theme: o.quadra || t || 'praca', v: num(o, 'v', 6), skill: num(o, 'sk', .5), to: num(o, 'ate', size === 1 ? 7 : 13), time: num(o, 'seg', size === 1 ? 110 : 130), coins: 40, xp: 90, court: R }; if (o.regra) await UI.card(sub(C.n), o.regra); let more = false; // the extra goal
+      const r = await Game.match(C, { mods: { lead: o.deve ? -o.deve : num(o, 'lead', 0) }, on: r => { if (!r.win) return; st8().s = 2; if (o.extra) { const [, k, q] = o.extra.match(/([a-z0-9]+):(\d+)/); if (more = r.sum(k) >= +q) S().coins += 60; } } }); if (r.quit) return false; if (!r.win) return again(); if (o.extra) { if (more) UI.toast('Desafio extra cumprido: +60 moedas', 'trophy', 3600); else UI.toast('Desafio extra: ficou para a revanche', 't_quest', 2600); } return true;
     }
     return true;
   }
   async function finish() {
-    const st = cur(), g = st8(), A = arc(); if (!st) return; if (here()) await lines(st.b); UI.hush(); const s = S(); g.i++; g.s = 0; g.g = []; g.p = null; g.f = 0; const up = Game.gain(35, 18); Snd.play('ok'); if (up) UI.toast(`Nível ${s.lv}! 2 pontos para usar no menu Time`, 't_status', 3600); let end = null; if (g.i >= A.steps.length) { g.a++; g.i = 0; end = A; } Game.save();
+    const st = cur(), g = st8(), A = arc(); if (!st) return; if (here()) await lines(st.b); UI.hush(); const s = S(); g.i++; g.s = 0; g.g = []; g.p = g.w = null; g.f = 0; const up = Game.gain(35, 18); Snd.play('ok'); if (up) UI.toast(`Nível ${s.lv}! 2 pontos para usar no menu Time`, 't_status', 3600); let end = null; if (g.i >= A.steps.length) { g.a++; g.i = 0; end = A; } Game.save();
     if (end) { if (end.town && end.town !== 'lua') await Liga.towned(end.town); else if (end.id === 'golpe') { World.light = Story.light(); World.snapLight(); } Snd.play('win'); const nx = ARCS[g.a]; UI.hush(); await UI.card(end.title, nx ? 'Fim desta parte' : 'FIM', nx ? `A seguir: ${nx.title}` : `Todos os relógios andam. **${s.team}** jogou ${s.played} partidas e fez ${Object.keys(s.fr).length} amizades. Obrigado por jogar!`); } if (Game.mode === 'world') { refresh(); if (!end && here()) UI.toast(sub(cur().goal), 't_quest', 2600); }
   }
-  return { ARCS, on, cur, here, done, free, stopped, cast, items, took, bucket, goal, marks, chapter, talk, refresh, arc, state: st8, whoOf };
+  return { ARCS, mend, on, cur, here, done, free, stopped, cast, items, took, bucket, goal, marks, chapter, talk, refresh, arc, state: st8, whoOf };
 })();
