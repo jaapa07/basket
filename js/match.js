@@ -338,7 +338,7 @@ const Match = (() => {
         if (B.z < C.BR) { B.z = C.BR; const v = -B.vz; B.vz = v > .7 ? v * ct.rest : 0; B.vx *= .84; B.vy *= .84; if (v > 1) ev('floor', { v }); if (B.st === 'shot') { B.st = 'loose'; } }
         if (Math.abs(B.x) > C.HL + .7) { B.x = Math.sign(B.x) * (C.HL + .7); B.vx *= -.5; } if (Math.abs(B.y) > C.HW + .6) { B.y = Math.sign(B.y) * (C.HW + .6); B.vy *= -.5; }
       }
-      if (q.rim || q.board) { if (B.shot && !B.shot.hit) { B.shot.hit = true; } ev(q.rim ? 'rim' : 'board', { v: q.hit }); m.netAt[B.x > 0 ? 1 : 0] = m.t - .5; if (B.st === 'shot' && !B.shot.make) B.st = 'loose', B.wasShot = B.shot; m.pland = null; }
+      if (q.rim || q.board) { if (B.shot && !B.shot.hit) { B.shot.hit = true; } ev(q.rim ? 'rim' : 'board', { v: q.hit }); m.netAt[B.x > 0 ? 1 : 0] = m.t - .5; if (B.st === 'shot' && B.shot && !B.shot.make) B.st = 'loose', B.wasShot = B.shot; m.pland = null; }
       if (B.st === 'shot' && B.vz > -1 && B.age < .5) swat(null);
       if (m.phase === 'live' && B.st === 'loose' || (m.phase === 'live' && B.st === 'shot' && B.shot && !B.shot.make && B.vz < 0)) take();
     }
